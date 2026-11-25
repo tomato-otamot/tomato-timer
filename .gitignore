@@ -7,3 +7,5 @@ firebase-debug.log*
 .vscode/c_cpp_properties.json
 .vscode/launch.json
 .vscode/ipch
+/backend/node_modules/
+/mobile/android/build/

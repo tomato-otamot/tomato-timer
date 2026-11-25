@@ -223,16 +223,38 @@ async function loadDevices() {
   byId('devices').replaceChildren();
   notice('device-status', 'Loading activities…');
   try {
-    const bindings = await getDocsFromServer(query(collection(db, 'deviceBindings'), where('ownerUid', '==', uid)));
+    const saved = await getDocFromServer(doc(db, 'users', uid, 'activitiesConfig', 'current')).catch(error => {
+      if (error.code === 'permission-denied') return null;
+      throw error;
+    });
     if (!isCurrent()) return;
-    const results = await Promise.allSettled(bindings.docs.map(async binding => {
-      const settings = await getDocFromServer(doc(db, 'users', uid, 'devices', binding.id, 'settings', 'activities'));
-      return renderDevice(binding.data().deviceId || 'Paired CYD', settings.data()?.activities);
+    if (saved?.exists()) {
+      const {deviceId, activities} = saved.data();
+      byId('devices').replaceChildren(renderDevice(deviceId || 'Activities', activities));
+      notice('device-status', '');
+      return;
+    }
+    const [linked, bindings] = await Promise.allSettled([
+      getDocFromServer(doc(db, 'userDeviceLinks', uid)),
+      getDocsFromServer(query(collection(db, 'deviceBindings'), where('ownerUid', '==', uid))),
+    ]);
+    if (!isCurrent()) return;
+    const linkedId = linked.status === 'fulfilled' ? linked.value.data()?.deviceId : undefined;
+    const devices = typeof linkedId === 'string' && /^Tomato-[0-9A-F]{12}$/.test(linkedId)
+      ? [{id: linkedId, label: linkedId}] : [];
+    if (bindings.status === 'fulfilled') {
+      devices.push(...bindings.value.docs.map(binding => ({
+        id: binding.id, label: binding.data().deviceId || 'Paired CYD',
+      })));
+    }
+    const results = await Promise.allSettled(devices.map(async ({id, label}) => {
+      const settings = await getDocFromServer(doc(db, 'users', uid, 'devices', id, 'settings', 'activities'));
+      return renderDevice(label, settings.data()?.activities);
     }));
     if (!isCurrent()) return;
     const cards = results.filter(result => result.status === 'fulfilled').map(result => result.value);
     byId('devices').replaceChildren(...cards);
-    if (cards.length < results.length) {
+    if (cards.length < results.length || linked.status === 'rejected' || bindings.status === 'rejected') {
       notice('device-status', 'Some activity lists could not be loaded. Refresh to retry.', true);
     } else {
       notice('device-status', results.length ? '' : 'Pair a CYD with this Google account to see its activities.');

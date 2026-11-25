@@ -1,0 +1,158 @@
+# Tomato CYD firmware
+
+The supported board is the ESP32-2432S028 CYD with an ST7789 display and
+XPT2046 resistive touch. Open the repository root in VS Code with PlatformIO
+installed, or run these commands from the root.
+
+```sh
+pio run
+pio run -t upload
+pio device monitor -b 115200
+```
+
+The root PlatformIO configuration builds `device/src/` and embeds the
+activity editor from `device/web/activities.html`. The USB upload writes
+the firmware and the partition table, which has a single 3 MiB app slot.
+It preserves the NVS location used for Wi-Fi, the device key, activities,
+and pending sessions. A full flash erase removes those settings.
+
+If PlatformIO cannot choose a serial port, append
+`--upload-port /dev/cu.usbserial-XXXX` to the upload command. Close the
+serial monitor before uploading. If the ESP32 stays in normal boot mode,
+hold **BOOT**, press and release **RESET**, then release **BOOT** when the
+upload begins.
+
+## Expected behavior
+
+The **Tomato setup** screen shows the board ID and three setup choices.
+Tap **App setup** to turn on Bluetooth and show the QR code for the
+Tomato app. Tap **Back** when finished to close Bluetooth and free memory
+for Wi-Fi and browser pairing.
+See the [secure Bluetooth guide](../mobile/docs/stage-04-secure-ble.md)
+and [Wi-Fi guide](../mobile/docs/stage-05-wifi.md) for the app flow.
+
+## Set up Wi-Fi from the touchscreen
+
+1. Tap **Wi-Fi setup** on the Tomato screen.
+2. Join the temporary `Tomato-Setup-…` hotspot using the password on the
+   touchscreen. Open `http://192.168.4.1` in a browser.
+3. In WiFiManager, choose **Configure WiFi** to scan for nearby networks,
+   or **Configure WiFi (No scan)** to enter a hidden network manually.
+   Enter the 2.4 GHz network password and choose **Save**. The board saves
+   the new settings once it joins and receives an IP address. A failed
+   attempt keeps the last working settings.
+4. Tap **Close hotspot** on the touchscreen. The hotspot also closes after
+   five minutes. The board reconnects to the saved network after reboot.
+
+The Tomato app can also set up Wi-Fi over Bluetooth. To change networks
+over Bluetooth on an already-linked board, open **Settings → Change Wi-Fi**
+in the app.
+
+## Pair from a browser
+
+1. Connect the board to Wi-Fi, then tap **Pair device**. If you opened
+   **App setup**, tap **Back** first to close Bluetooth.
+2. Scan the QR with your camera and open the link in a browser. Sign in with
+   the Google account you want to link. The QR expires after five minutes.
+3. The CYD shows **Device paired** and opens the focus timer. You can close
+   the browser. The app, if installed later, finds the same link.
+
+Browser pairing uses a board enrolled with the existing
+[enrollment procedure](../mobile/docs/stage-06-pairing.md#device-enrollment-and-production-configuration).
+It requires Google sign-in to be enabled. With Node.js 24 active in your
+terminal, run the following from the repository root. `npm exec` uses the
+Firebase CLI installed by `npm ci` in `backend/`.
+
+```sh
+cd backend
+npm exec -- firebase deploy --config ../firebase.json \
+  --project tomato-69b63 \
+  --only hosting,functions:pairingSessions,functions:expirePairingSessions
+```
+
+The browser page uses the project's existing Firebase Hosting domain. The
+board's local Wi-Fi setup address is separate from Google sign-in.
+
+If pairing reports `invalid-device-proof`, restart the CYD with the USB
+serial monitor open at 115200 baud. Match the ID on its `Device:` line to
+both `devices/{deviceId}` and `deviceCredentials/{deviceId}` in
+`tomato-69b63`. Compare the serial `Enrollment public key (P-256 SEC1)`
+with the `publicKey` field in the credential document. Hex case is
+irrelevant. If both records are missing, enroll the physical board using
+that ID and public key. If an existing credential differs, keep the
+records intact while investigating whether the board's flash was erased
+or a different board was originally enrolled.
+
+## Use the focus timer
+
+Pairing from the browser or app opens the timer automatically. After a
+reboot, the CYD uses its saved link and checks it again when online. A board
+paired before this update can recover the link once online after the updated
+`pairingSessions` Function is deployed. No new rules are needed for that check.
+
+Use **Next activity** to choose Work (25 minutes), Arts (40 minutes), or a
+10-second test. **Start focus** starts the countdown and **Finish early**
+stops it. The timer runs on the board even while offline. Open **Settings**
+to change Wi-Fi or find the IP address for the activity editor.
+
+## Edit activities
+
+On a paired CYD, open **Settings** and type the address under **Edit
+activities** into a browser on the same Wi-Fi. The editor saves up to ten
+activities to the board's flash. Any browser on the local subnet can edit
+the list after pairing. A running countdown keeps the activity and duration
+it started with. **Save to device** works with a local Wi-Fi connection even
+when the internet is unavailable.
+
+When the board can reach Firebase, it syncs the latest list to
+`users/{ownerUid}/activitiesConfig/current`. Deploy
+`functions:pairingSessions`, Hosting, and `firestore:rules` to use the
+account-level list on the Stats page. Reboot the CYD once after deploying so
+it sends its current activity list even if you haven't edited it.
+
+## Save and sync focus sessions
+
+Start a session once the CYD has verified its link and synced its clock.
+You can lose Wi-Fi after that and still complete a session. Finishing the
+countdown or tapping **Finish early** saves one pending record in flash.
+The CYD retries automatically when online and offers **Retry now**. A
+pending session survives a reboot. It clears when the backend acknowledges
+the upload, and retries keep the same session ID.
+
+The backend checks the current pairing before writing to
+`users/{ownerUid}/sessions/{sessionId}`, the history already used by the
+Stats page. If the board has been re-paired, a pending session from the
+previous pairing stays on the CYD until you choose to discard it.
+Deploy the updated `pairingSessions` Function for this upload route.
+
+To test it, let the paired CYD sync its clock, take it offline, complete a
+10-second focus session, and reboot with Wi-Fi still unavailable. When you
+restore Wi-Fi, the session should appear once on the Stats page. Use the
+firmware's normal USB upload to preserve data in flash.
+
+## CYD pin mapping
+
+| Display signal | ESP32 GPIO |
+| --- | ---: |
+| TFT SCLK | 14 |
+| TFT MOSI | 13 |
+| TFT MISO | 12 |
+| TFT CS | 15 |
+| TFT DC | 2 |
+| Backlight | 21 |
+| Touch CLK | 25 |
+| Touch MOSI | 32 |
+| Touch MISO | 39 |
+| Touch CS | 33 |
+| Touch IRQ | 36 |
+
+## macOS USB notes
+
+Check the USB serial device with `pio device list` or `ls /dev/cu.*`. Some board revisions use CH340/CH341 USB-serial chips and can require a suitable macOS driver if not recognised. Try a different data USB cable or USB port before installing third-party drivers.
+
+## Relevant sources
+
+- Communica listing: https://www.communica.co.za/products/bdd-esp32-lvgl-wifi-bt-2-8in-lcd
+- Original CYD pinout: https://github.com/BOlaerts/ESP32-2432s028
+- ST7789 family variation: https://github.com/ShanukJ/cyd-starlink/blob/main/docs/hardware/esp32-2432s028-st7789.md
+- PlatformIO: https://docs.platformio.org/

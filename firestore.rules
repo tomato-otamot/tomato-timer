@@ -144,6 +144,10 @@ service cloud.firestore {
         && validActivityAt(activities, 9);
     }
 
+    match /users/{uid}/activitiesConfig/current {
+      allow get: if isOwner(uid);
+    }
+
     match /users/{uid}/devices/{deviceUid}/settings/activities {
       allow read: if ownsUser(uid);
       allow create, update: if deviceIdentity()

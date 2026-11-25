@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Pair your Tomato</title>
+<style>
+  body { color: #172c21; background: #f0f5ef; font: 1rem/1.5 system-ui, sans-serif; margin: 0; }
+  main { max-width: 30rem; margin: 2rem auto; padding: 1.5rem; }
+  button { background: #26573f; color: white; border: 0; border-radius: .5rem; padding: .75rem 1rem; font: inherit; cursor: pointer; }
+  button:disabled { opacity: .55; cursor: default; }
+</style>
+<main>
+  <h1>Pair your Tomato</h1>
+  <p id="status" role="status">Loading pairing…</p>
+  <button id="google" disabled>Continue with Google</button>
+  <a id="stats-link" href="/stats/" hidden>View focus stats</a>
+</main>
+<script type="module" src="./pair.js"></script>
+</html>

@@ -1,0 +1,215 @@
+#include "activities.h"
+
+#include <Preferences.h>
+#include <atomic>
+#include <esp_random.h>
+#include <freertos/semphr.h>
+
+#include "cloud_pairing.h"
+#include "device_link.h"
+
+namespace Activities {
+namespace {
+constexpr uint32_t MinSeconds = 5;
+constexpr uint32_t MaxSeconds = 8 * 60 * 60;
+std::atomic<uint32_t> changed{0};
+SemaphoreHandle_t catalogLock;
+String syncedRevision;
+int32_t syncedEpoch = -1;
+uint32_t nextSync;
+
+struct CatalogGuard {
+  CatalogGuard() { xSemaphoreTake(catalogLock, portMAX_DELAY); }
+  ~CatalogGuard() { xSemaphoreGive(catalogLock); }
+};
+
+String randomHex(size_t bytes) {
+  String value;
+  value.reserve(bytes * 2);
+  constexpr char digits[] = "0123456789abcdef";
+  for (size_t i = 0; i < bytes; ++i) {
+    const uint8_t byte = esp_random();
+    value += digits[byte >> 4];
+    value += digits[byte & 15];
+  }
+  return value;
+}
+
+bool safeDocumentId(const String &id, size_t maxLength) {
+  if (id.isEmpty() || id.length() > maxLength) return false;
+  for (const char *p = id.c_str(); *p; ++p) {
+    if (!isalnum(static_cast<unsigned char>(*p)) && *p != '_' && *p != '-') return false;
+  }
+  return true;
+}
+
+constexpr size_t MaxActivities = 10;
+constexpr size_t MaxNameBytes = 40;
+constexpr char ActivitiesKey[] = "activities";
+
+Activity items[MaxActivities] = {{"work", "Work", 1500}, {"arts", "Arts", 2400}, {"custom", "10-second test", 10}};
+size_t count = 3;
+size_t selectedIndex = 0;
+String revision = "defaults-v1";
+bool containsId(const Activity *list, size_t length, const String &id) {
+  for (size_t i = 0; i < length; ++i) {
+    if (list[i].id == id) return true;
+  }
+  return false;
+}
+
+bool validName(const String &name) {
+  if (name.isEmpty() || name.length() > MaxNameBytes) return false;
+  for (size_t i = 0; i < name.length(); ++i) {
+    const auto value = static_cast<uint8_t>(name[i]);
+    if (value < 0x20 || value == 0x7f) return false;
+  }
+  return true;
+}
+
+bool readList(JsonArrayConst array, Activity *result, bool editing) {
+  if (array.isNull() || array.size() > MaxActivities) return false;
+  size_t index = 0;
+  for (JsonObjectConst item : array) {
+    String id = item["id"] | "";
+    String name = item["name"] | "";
+    const uint32_t seconds = item["seconds"] | 0U;
+    name.trim();
+    if (!item["id"].is<const char *>() || !validName(name) ||
+        !item["seconds"].is<uint32_t>() || seconds < MinSeconds || seconds > MaxSeconds) {
+      return false;
+    }
+    if (editing && id.isEmpty()) {
+      do {
+        id = randomHex(8);
+      } while (containsId(items, count, id) || containsId(result, index, id));
+      if (id.length() != 16) return false;
+    } else if (!safeDocumentId(id, 32) || containsId(result, index, id) ||
+               (editing && !containsId(items, count, id))) {
+      return false;
+    }
+    result[index++] = {id, name, seconds};
+  }
+  return index == array.size();
+}
+
+void replaceList(const Activity *list, size_t length, const String &newRevision) {
+  const String selectedId = count ? items[selectedIndex].id : String();
+  selectedIndex = 0;
+  for (size_t i = 0; i < MaxActivities; ++i) {
+    items[i] = i < length ? list[i] : Activity{};
+    if (i < length && items[i].id == selectedId) selectedIndex = i;
+  }
+  count = length;
+  revision = newRevision;
+}
+
+void writeList(JsonArray array, const Activity *list, size_t length) {
+  for (size_t i = 0; i < length; ++i) {
+    JsonObject item = array.add<JsonObject>();
+    item["id"] = list[i].id;
+    item["name"] = list[i].name;
+    item["seconds"] = list[i].seconds;
+  }
+}
+
+
+bool synced() {
+  const int32_t epoch = devicePairingEpoch();
+  return epoch >= 0 && syncedEpoch == epoch && syncedRevision == revision;
+}
+}
+
+bool begin() {
+  catalogLock = xSemaphoreCreateMutex();
+  if (!catalogLock) return false;
+  // Keep the firmware's established namespace, key and JSON format.
+  Preferences storage;
+  if (storage.begin("focus-cyd") && storage.isKey(ActivitiesKey)) {
+    JsonDocument saved;
+    const String raw = storage.getString(ActivitiesKey);
+    if (!deserializeJson(saved, raw, DeserializationOption::NestingLimit(5))) {
+      const String savedRevision = saved["revision"] | "";
+      Activity restored[MaxActivities];
+      const auto list = saved["activities"].as<JsonArrayConst>();
+      if (safeDocumentId(savedRevision, 32) && readList(list, restored, false)) {
+        replaceList(restored, list.size(), savedRevision);
+      }
+    }
+  }
+  nextSync = millis();
+  return true;
+}
+
+uint32_t generation() { return changed.load(); }
+
+Activity selected() {
+  CatalogGuard guard;
+  return count ? items[selectedIndex] : Activity{};
+}
+
+Activity selectNext() {
+  CatalogGuard guard;
+  if (!count) return {};
+  selectedIndex = (selectedIndex + 1) % count;
+  return items[selectedIndex];
+}
+
+void describe(JsonDocument &result) {
+  CatalogGuard guard;
+  result["revision"] = revision;
+  result["maxActivities"] = MaxActivities;
+  result["maxNameBytes"] = MaxNameBytes;
+  result["minSeconds"] = MinSeconds;
+  result["maxSeconds"] = MaxSeconds;
+  result["synced"] = synced();
+  writeList(result["activities"].to<JsonArray>(), items, count);
+}
+
+SaveResult save(const String &expectedRevision, JsonArrayConst list) {
+  if (expectedRevision != revision) return SaveResult::Conflict;
+  Activity updated[MaxActivities];
+  if (!readList(list, updated, true)) return SaveResult::Invalid;
+  const String newRevision = randomHex(8);
+  if (newRevision.length() != 16 || newRevision == revision) return SaveResult::StorageUnavailable;
+
+  JsonDocument document;
+  document["revision"] = newRevision;
+  writeList(document["activities"].to<JsonArray>(), updated, list.size());
+  String serialized;
+  serializeJson(document, serialized);
+  Preferences storage;
+  if (document.overflowed() || serialized.length() != measureJson(document) ||
+      !storage.begin("focus-cyd") || storage.putString(ActivitiesKey, serialized) != serialized.length()) {
+    return SaveResult::StorageUnavailable;
+  }
+  {
+    CatalogGuard guard;
+    replaceList(updated, list.size(), newRevision);
+    ++changed;
+  }
+  nextSync = millis();
+  return SaveResult::Saved;
+}
+
+void sync() {
+  const int32_t epoch = devicePairingEpoch();
+  if (epoch < 0 || !deviceLinked() || static_cast<int32_t>(millis() - nextSync) < 0 || synced()) return;
+  nextSync = millis() + 30000;
+
+  JsonDocument document;
+  document["revision"] = revision;
+  writeList(document["activities"].to<JsonArray>(), items, count);
+  String body;
+  serializeJson(document, body);
+  if (document.overflowed() || body.length() != measureJson(document)) return;
+  const int result = uploadCloudActivities(epoch, body.c_str());
+  if (result == 204) {
+    syncedRevision = revision;
+    syncedEpoch = epoch;
+    Serial.println("Tomato: activities synced to Firestore.");
+  } else {
+    Serial.printf("Tomato: activity sync pending (%d).\n", result);
+  }
+}
+}

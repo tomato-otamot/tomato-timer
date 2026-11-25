@@ -3,6 +3,62 @@
     "rules": "firestore.rules"
   },
   "hosting": {
-    "public": "hosting"
+    "public": "hosting",
+    "rewrites": [
+      {
+        "source": "/api/browser-pairing",
+        "function": {
+          "functionId": "pairingSessions",
+          "region": "us-central1"
+        }
+      }
+    ]
+  },
+  "functions": {
+    "source": "backend",
+    "runtime": "nodejs22",
+    "ignore": [
+      "node_modules",
+      ".git",
+      "*.log",
+      "test",
+      "scripts"
+    ]
+  },
+  "emulators": {
+    "firestore": {
+      "host": "127.0.0.1",
+      "port": 8080
+    },
+    "auth": {
+      "host": "127.0.0.1",
+      "port": 9099
+    },
+    "functions": {
+      "host": "127.0.0.1",
+      "port": 5001
+    },
+    "ui": {
+      "enabled": false
+    }
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "tomato-69b63",
+          "appId": "1:714596214052:android:412ea2e02cd173a8e5ffb1",
+          "fileOutput": "mobile/android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "mobile/lib/firebase_options.dart": {
+          "projectId": "tomato-69b63",
+          "configurations": {
+            "android": "1:714596214052:android:412ea2e02cd173a8e5ffb1"
+          }
+        }
+      }
+    }
   }
 }
