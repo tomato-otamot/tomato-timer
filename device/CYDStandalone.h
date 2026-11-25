@@ -300,7 +300,6 @@ void drawScreen() {
   }
 }
 
-void beginPairing();
 }
 
 bool hasCydToken() {
@@ -478,11 +477,11 @@ void beginPairing() {
 }
 
 void focusAction() {
-  if (!pairingUrl.isEmpty() || activitySettings) return;
+  if (activitySettings) return;
   if (hasActive) {
-    finishFocus(false);
+    finishFocus();
   } else if (hasPending) {
-    if (retryRequested || pendingUploadInProgress) return;
+    if (retryRequested) return;
     retryRequested = true;
     Serial.println("Session retry requested.");
     drawScreen();
@@ -516,7 +515,7 @@ void handleTouch() {
                        static_cast<long>(x), static_cast<long>(y));
     return;
   }
-  if (!currentUid.isEmpty() && !hasActive && !hasPending && !activitySettings && x >= 227 && y < 38) {
+  if (!currentUid.isEmpty() && !hasActive && !activitySettings && x >= 227 && y < 38) {
     activitySettings = true;
     return;
   }
@@ -557,11 +556,7 @@ void beginCyd() {
   touch.setRotation(1);
   drawHeader("Pomodoro");
   drawCentered("Connecting to Wi-Fi", 104, 4);
-#ifdef ST7789_DRIVER
-  Serial.println("CYD display initialized (ST7789).");
-#else
-  Serial.println("CYD display initialized (ILI9341).");
-#endif
+  Serial.printf("CYD display initialized (TFT driver 0x%04X).\n", static_cast<unsigned>(TFT_DRIVER));
 }
 
 void showCydWifiSetup(const IPAddress &address) {

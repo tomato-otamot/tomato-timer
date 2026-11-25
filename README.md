@@ -40,12 +40,11 @@ on the Firebase-hosted Stats page.
 
 ## Build and pair the CYD
 
-1. In PlatformIO, select `cyd_st7789` for the dual-USB CYD with an ST7789 display.
-   This is the default. Select `cyd_ili9341` for the original micro-USB-only CYD.
-   Both builds use XPT2046 resistive touch.
+1. Upload the firmware with PlatformIO. The project targets the dual-USB CYD
+   with an ST7789 display and XPT2046 resistive touch.
 
    ```sh
-   pio run -e cyd_st7789 --target upload
+   pio run --target upload
    ```
 
 2. If the CYD shows **Wi-Fi setup**, join the hotspot it displays and open the
@@ -100,7 +99,7 @@ session upload uses the same document ID and data.
 
 | Symptom | Check |
 | --- | --- |
-| Blank screen | Select the display build that matches your CYD revision. |
+| Blank screen | Check the serial monitor for `CYD display initialized (TFT driver 0x7789).` after the board restarts. |
 | Upload reports wrong boot mode | Close the serial monitor. Start Upload, then hold **BOOT** while pressing and releasing **RESET**. Reconnecting USB can help the uploader regain the connection. |
 | The clock is waiting | Confirm the CYD has internet access for its NTP servers. |
 | Firestore denies an upload | Check the rules published to the configured project's default database. Confirm the board still has a pairing record, then tap **Retry now**. |

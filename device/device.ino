@@ -192,7 +192,6 @@ void clearCydPending();
 
 // Returns 200 on a confirmed write. A failed write retains the exact same record.
 int uploadPending() {
-  if (!hasPending) return 200;
   if (!ensureCydToken()) return 503;
   if (currentIdToken.isEmpty() || currentUid != pendingFocus.ownerUid) {
     lastUploadError = "Sign in as the session owner, then retry the upload.";
@@ -237,12 +236,10 @@ int uploadPending() {
   return status <= 0 ? 503 : 502;
 }
 
-void finishFocus(bool automatic) {
-  if (!hasActive) return;
+void finishFocus() {
   pendingFocus = activeFocus;
   uint32_t elapsed = (uint32_t)(millis() - activeFocus.startedMillis) / 1000;
-  pendingFocus.actualSeconds = automatic ? activeFocus.plannedSeconds
-      : (elapsed < activeFocus.plannedSeconds ? elapsed : activeFocus.plannedSeconds);
+  pendingFocus.actualSeconds = min(elapsed, activeFocus.plannedSeconds);
   pendingFocus.endedAt = activeFocus.startedAt + pendingFocus.actualSeconds;
   pendingFocus.outcome = pendingFocus.actualSeconds >= activeFocus.plannedSeconds
       ? "completed" : "stopped";
@@ -293,7 +290,7 @@ void setup() {
 void loop() {
   runCyd();
   if (hasActive && (uint32_t)(millis() - activeFocus.startedMillis) / 1000 >= activeFocus.plannedSeconds) {
-    finishFocus(true);
+    finishFocus();
   }
   delay(2);
 }
