@@ -12,6 +12,7 @@ namespace Activities {
 namespace {
 constexpr uint32_t MinSeconds = 5;
 constexpr uint32_t MaxSeconds = 8 * 60 * 60;
+constexpr uint32_t MaxAllGold = 99;
 std::atomic<uint32_t> changed{0};
 SemaphoreHandle_t catalogLock;
 String syncedRevision;
@@ -47,10 +48,10 @@ constexpr size_t MaxActivities = 10;
 constexpr size_t MaxNameBytes = 40;
 constexpr char ActivitiesKey[] = "activities";
 
-Activity items[MaxActivities] = {{"work", "Work", 1500}, {"arts", "Arts", 2400}, {"custom", "10-second test", 10}};
+Activity items[MaxActivities] = {{"work", "Work", DefaultTomatoTime}, {"arts", "Arts", 2400}, {"custom", "10-second test", 10}};
 size_t count = 3;
 size_t selectedIndex = 0;
-String revision = "defaults-v1";
+String revision = "defaults-v2";
 bool containsId(const Activity *list, size_t length, const String &id) {
   for (size_t i = 0; i < length; ++i) {
     if (list[i].id == id) return true;
@@ -67,16 +68,28 @@ bool validName(const String &name) {
   return true;
 }
 
+bool readDuration(JsonVariantConst value, uint32_t &seconds) {
+  seconds = value | 0U;
+  return value.is<uint32_t>() && seconds >= MinSeconds && seconds <= MaxSeconds;
+}
+
+bool readTiming(JsonObjectConst item, Activity &activity) {
+  activity.allGold = item["all_gold"] | 0U;
+  return readDuration(item["tomato_time"], activity.tomatoTime) &&
+         readDuration(item["short_break"], activity.shortBreak) &&
+         item["all_gold"].is<uint32_t>() && activity.allGold >= 1 && activity.allGold <= MaxAllGold &&
+         readDuration(item["long_break"], activity.longBreak);
+}
+
 bool readList(JsonArrayConst array, Activity *result, bool editing) {
   if (array.isNull() || array.size() > MaxActivities) return false;
   size_t index = 0;
   for (JsonObjectConst item : array) {
     String id = item["id"] | "";
     String name = item["name"] | "";
-    const uint32_t seconds = item["seconds"] | 0U;
+    Activity activity;
     name.trim();
-    if (!item["id"].is<const char *>() || !validName(name) ||
-        !item["seconds"].is<uint32_t>() || seconds < MinSeconds || seconds > MaxSeconds) {
+    if (!item["id"].is<const char *>() || !validName(name) || !readTiming(item, activity)) {
       return false;
     }
     if (editing && id.isEmpty()) {
@@ -88,7 +101,9 @@ bool readList(JsonArrayConst array, Activity *result, bool editing) {
                (editing && !containsId(items, count, id))) {
       return false;
     }
-    result[index++] = {id, name, seconds};
+    activity.id = id;
+    activity.name = name;
+    result[index++] = activity;
   }
   return index == array.size();
 }
@@ -109,7 +124,10 @@ void writeList(JsonArray array, const Activity *list, size_t length) {
     JsonObject item = array.add<JsonObject>();
     item["id"] = list[i].id;
     item["name"] = list[i].name;
-    item["seconds"] = list[i].seconds;
+    item["tomato_time"] = list[i].tomatoTime;
+    item["short_break"] = list[i].shortBreak;
+    item["all_gold"] = list[i].allGold;
+    item["long_break"] = list[i].longBreak;
   }
 }
 
@@ -123,7 +141,6 @@ bool synced() {
 bool begin() {
   catalogLock = xSemaphoreCreateMutex();
   if (!catalogLock) return false;
-  // Keep the firmware's established namespace, key and JSON format.
   Preferences storage;
   if (storage.begin("focus-cyd") && storage.isKey(ActivitiesKey)) {
     JsonDocument saved;
@@ -162,6 +179,12 @@ void describe(JsonDocument &result) {
   result["maxNameBytes"] = MaxNameBytes;
   result["minSeconds"] = MinSeconds;
   result["maxSeconds"] = MaxSeconds;
+  result["maxAllGold"] = MaxAllGold;
+  JsonObject defaults = result["defaults"].to<JsonObject>();
+  defaults["tomato_time"] = DefaultTomatoTime;
+  defaults["short_break"] = DefaultShortBreak;
+  defaults["all_gold"] = DefaultAllGold;
+  defaults["long_break"] = DefaultLongBreak;
   result["synced"] = synced();
   writeList(result["activities"].to<JsonArray>(), items, count);
 }

@@ -91,24 +91,37 @@ paired before this update can recover the link once online after the updated
 `pairingSessions` Function is deployed. No new rules are needed for that check.
 
 Use **Next activity** to choose Work (25 minutes), Arts (40 minutes), or a
-10-second test. **Start focus** starts the countdown and **Finish early**
-stops it. The timer runs on the board even while offline. Open **Settings**
-to change Wi-Fi or find the IP address for the activity editor.
+10-second test. **Start focus** starts the countdown. A completed focus session
+automatically starts a short break, or a long break when you've completed the
+configured number of sessions. When the break ends, press **Start focus** to
+begin the next session. **Skip break** ends the break immediately. **Finish
+early** records the time worked without counting that session toward the
+cycle. Switching activities or restarting the board starts a new cycle.
+The countdown and breaks run on the board even while offline.
 
 ## Edit activities
 
 On a paired CYD, open **Settings** and type the address under **Edit
 activities** into a browser on the same Wi-Fi. The editor saves up to ten
 activities to the board's flash. Any browser on the local subnet can edit
-the list after pairing. A running countdown keeps the activity and duration
+the list after pairing. A running cycle phase keeps the activity and timing settings
 it started with. **Save to device** works with a local Wi-Fi connection even
 when the internet is unavailable.
 
 When the board can reach Firebase, it syncs the latest list to
-`users/{ownerUid}/activitiesConfig/current`. Deploy
-`functions:pairingSessions`, Hosting, and `firestore:rules` to use the
-account-level list on the Stats page. Reboot the CYD once after deploying so
-it sends its current activity list even if you haven't edited it.
+`users/{ownerUid}/activitiesConfig/current`. Each entry has an ID, a name, and four timing fields.
+
+| Field | Meaning | Default for new activities |
+| --- | --- | --- |
+| `tomato_time` | Focus duration in seconds | 1500 (25 minutes) |
+| `short_break` | Break duration in seconds between focus sessions | 300 (5 minutes) |
+| `all_gold` | Completed focus sessions per cycle | 4 |
+| `long_break` | Break duration in seconds after a full cycle | 900 (15 minutes) |
+
+If the board has a list saved in the previous format, it starts with the
+built-in activities. Recreate any custom activities in the editor.
+Deploy `functions:pairingSessions`, Hosting, and Firestore rules before
+uploading the firmware so the backend and Stats page use the new format.
 
 ## Save and sync focus sessions
 

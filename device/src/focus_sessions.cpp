@@ -112,7 +112,7 @@ void save(const Activities::Activity &activity, time_t startedAt, uint32_t actua
     strlcpy(pending.activityId, activity.id.c_str(), sizeof(pending.activityId));
     strlcpy(pending.activityName, activity.name.c_str(), sizeof(pending.activityName));
     pending.startedAt = startedAt;
-    pending.planned = activity.seconds;
+    pending.planned = activity.tomatoTime;
     pending.actual = actualSeconds;
     pending.epoch = epoch;
     persisted = persist();

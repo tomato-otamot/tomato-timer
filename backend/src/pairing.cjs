@@ -1,4 +1,5 @@
 const { createHash, createPublicKey, randomBytes, timingSafeEqual, verify } = require('node:crypto');
+const { isDeepStrictEqual } = require('node:util');
 const { Timestamp, FieldValue } = require('firebase-admin/firestore');
 const { assignDevice } = require('./ownership.cjs');
 
@@ -47,6 +48,10 @@ function validateFocusSession(id, body, now) {
   } };
 }
 
+function validDuration(value) {
+  return Number.isInteger(value) && value >= 5 && value <= 28800;
+}
+
 function validateActivities(body) {
   const { revision, activities } = body;
   const validId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,32}$/.test(value);
@@ -56,11 +61,14 @@ function validateActivities(body) {
       if (!activity || !validId(activity.id) || ids.has(activity.id) ||
         typeof activity.name !== 'string' || activity.name.length === 0 ||
         Buffer.byteLength(activity.name) > 40 || /[\x00-\x1f\x7f]/.test(activity.name) ||
-        !Number.isInteger(activity.seconds) || activity.seconds < 5 || activity.seconds > 28800) return false;
+        !validDuration(activity.tomato_time) || !validDuration(activity.short_break) ||
+        !validDuration(activity.long_break) || !Number.isInteger(activity.all_gold) ||
+        activity.all_gold < 1 || activity.all_gold > 99) return false;
       ids.add(activity.id);
       return true;
     }), 400, 'invalid-activities');
-  return { revision, activities: activities.map(({ id, name, seconds }) => ({ id, name, seconds })) };
+  return { revision, activities: activities.map(({ id, name, tomato_time, short_break, all_gold, long_break }) =>
+    ({ id, name, tomato_time, short_break, all_gold, long_break })) };
 }
 
 function publicKey(hex) {
@@ -129,11 +137,8 @@ function pairing(db) {
         const previous = await tx.get(ref);
         if (previous.get('deviceId') === id && previous.get('pairingEpoch') === epoch) {
           if (previous.get('revision') === revision) {
-            const saved = previous.get('activities');
-            if (Array.isArray(saved) && saved.length === activities.length && saved.every((activity, index) =>
-              activity.id === activities[index].id && activity.name === activities[index].name &&
-              activity.seconds === activities[index].seconds)) return;
-            throw new PairingError(409, 'activity-revision-conflict');
+            requireThat(isDeepStrictEqual(previous.get('activities'), activities), 409, 'activity-revision-conflict');
+            return;
           }
           requireThat(previous.get('syncedAtSeconds') < now, 409, 'activity-sync-stale');
         }

@@ -77,8 +77,8 @@ tr:last-child td { border-bottom: 0; }
 .devices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .85rem; }
 .device { border: 1px solid var(--edge); border-radius: .65rem; padding: .8rem; margin-top: .5rem; }
 .device ul { list-style: none; margin: .45rem 0 0; padding: 0; }
-.device li { display: flex; align-items: baseline; justify-content: space-between; gap: .65rem; padding-block: .25rem; overflow-wrap: anywhere; }
-.device li span:last-child { white-space: nowrap; color: var(--muted); }
+.device li { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .15rem .65rem; padding-block: .25rem; overflow-wrap: anywhere; }
+.device li span:last-child { color: var(--muted); }
 
 @media (max-width: 540px) {
   :root { --plot-height: 9rem; }

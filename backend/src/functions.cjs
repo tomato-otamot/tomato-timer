@@ -19,8 +19,9 @@ exports.pairingSessions = onRequest({ region: 'us-central1' }, async (req, res) 
   res.set('Cache-Control', 'no-store');
   try {
     if (req.method !== 'POST') throw new PairingError(405, 'post-required');
+    const bodyLimit = req.path === '/device/activities' ? 2304 : 2048;
     if (!req.is('application/json') || !req.body || typeof req.body !== 'object' ||
-        Array.isArray(req.body) || req.rawBody.length > 2048) throw new PairingError(400, 'invalid-body');
+        Array.isArray(req.body) || req.rawBody.length > bodyLimit) throw new PairingError(400, 'invalid-body');
     const api = pairing(getFirestore());
     if (req.path === '/device/status') {
       const { linked, epoch } = await api.deviceStatus(req.get('X-Tomato-Device'), req.body.now,

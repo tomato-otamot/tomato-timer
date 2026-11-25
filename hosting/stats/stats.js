@@ -206,7 +206,8 @@ function renderDevice(deviceId, activities) {
   const list = element('ul');
   for (const activity of activities) {
     const row = element('li');
-    row.append(element('span', activity.name), element('span', duration(activity.seconds)));
+    const timing = `${duration(activity.tomato_time)} focus · ${duration(activity.short_break)} short break · ${activity.all_gold} per cycle · ${duration(activity.long_break)} long break`;
+    row.append(element('span', activity.name), element('span', timing));
     list.append(row);
   }
   card.append(list);
@@ -223,41 +224,14 @@ async function loadDevices() {
   byId('devices').replaceChildren();
   notice('device-status', 'Loading activities…');
   try {
-    const saved = await getDocFromServer(doc(db, 'users', uid, 'activitiesConfig', 'current')).catch(error => {
-      if (error.code === 'permission-denied') return null;
-      throw error;
-    });
+    const saved = await getDocFromServer(doc(db, 'users', uid, 'activitiesConfig', 'current'));
     if (!isCurrent()) return;
     if (saved?.exists()) {
       const {deviceId, activities} = saved.data();
       byId('devices').replaceChildren(renderDevice(deviceId || 'Activities', activities));
       notice('device-status', '');
-      return;
-    }
-    const [linked, bindings] = await Promise.allSettled([
-      getDocFromServer(doc(db, 'userDeviceLinks', uid)),
-      getDocsFromServer(query(collection(db, 'deviceBindings'), where('ownerUid', '==', uid))),
-    ]);
-    if (!isCurrent()) return;
-    const linkedId = linked.status === 'fulfilled' ? linked.value.data()?.deviceId : undefined;
-    const devices = typeof linkedId === 'string' && /^Tomato-[0-9A-F]{12}$/.test(linkedId)
-      ? [{id: linkedId, label: linkedId}] : [];
-    if (bindings.status === 'fulfilled') {
-      devices.push(...bindings.value.docs.map(binding => ({
-        id: binding.id, label: binding.data().deviceId || 'Paired CYD',
-      })));
-    }
-    const results = await Promise.allSettled(devices.map(async ({id, label}) => {
-      const settings = await getDocFromServer(doc(db, 'users', uid, 'devices', id, 'settings', 'activities'));
-      return renderDevice(label, settings.data()?.activities);
-    }));
-    if (!isCurrent()) return;
-    const cards = results.filter(result => result.status === 'fulfilled').map(result => result.value);
-    byId('devices').replaceChildren(...cards);
-    if (cards.length < results.length || linked.status === 'rejected' || bindings.status === 'rejected') {
-      notice('device-status', 'Some activity lists could not be loaded. Refresh to retry.', true);
     } else {
-      notice('device-status', results.length ? '' : 'Pair a CYD with this Google account to see its activities.');
+      notice('device-status', 'Waiting for the first activity sync from your CYD.');
     }
   } catch (error) {
     if (isCurrent()) notice('device-status', readError(error, 'activities'), true);

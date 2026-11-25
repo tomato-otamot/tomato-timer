@@ -114,47 +114,10 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    function validActivity(activity) {
-      return activity is map
-        && activity.keys().hasOnly(['id', 'name', 'seconds'])
-        && activity.id is string && activity.id.matches('^[A-Za-z0-9_-]{1,32}$')
-        && activity.name is string && activity.name.size() > 0 && activity.name.size() <= 40
-        && activity.seconds is int && activity.seconds >= 5 && activity.seconds <= 28800;
-    }
-
-    function validActivityAt(activities, index) {
-      return activities.size() <= index || validActivity(activities[index]);
-    }
-
-    function validActivitySettings() {
-      let settings = request.resource.data;
-      let activities = settings.activities;
-      return settings.keys().hasOnly(['deviceId', 'revision', 'activities'])
-        && settings.revision is string && settings.revision.matches('^[A-Za-z0-9_-]{1,32}$')
-        && activities is list && activities.size() <= 10
-        && validActivityAt(activities, 0)
-        && validActivityAt(activities, 1)
-        && validActivityAt(activities, 2)
-        && validActivityAt(activities, 3)
-        && validActivityAt(activities, 4)
-        && validActivityAt(activities, 5)
-        && validActivityAt(activities, 6)
-        && validActivityAt(activities, 7)
-        && validActivityAt(activities, 8)
-        && validActivityAt(activities, 9);
-    }
-
     match /users/{uid}/activitiesConfig/current {
       allow get: if isOwner(uid);
     }
 
-    match /users/{uid}/devices/{deviceUid}/settings/activities {
-      allow read: if ownsUser(uid);
-      allow create, update: if deviceIdentity()
-        && request.auth.uid == deviceUid
-        && boundDevice(uid)
-        && validActivitySettings();
-    }
     // All other paths are denied by default. Use a dedicated PoC project.
   }
 }

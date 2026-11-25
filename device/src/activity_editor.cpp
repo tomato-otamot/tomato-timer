@@ -102,7 +102,7 @@ void saveList(const char *body) {
       sendError(409, "LIST_CHANGED", "The device has a newer list. Reload from the device and try again.");
       break;
     case SaveResult::Invalid:
-      sendError(400, "INVALID_ACTIVITIES", "Check the names, durations, and number of activities.");
+      sendError(400, "INVALID_ACTIVITIES", "Check the activity names, durations, and focus sessions per cycle.");
       break;
     case SaveResult::StorageUnavailable:
       sendError(503, "STORAGE_UNAVAILABLE", "The board could not save the activity list to flash.");
@@ -152,7 +152,7 @@ class SaveActivityRequest : public RequestHandler {
  private:
   bool acceptsBody = false;
   int bytes = 0;
-  char body[2049];
+  char body[2305];
 };
 }
 

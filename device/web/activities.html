@@ -12,7 +12,8 @@ main{max-width:740px;margin:auto;padding:32px 16px}
 h1{font-size:2rem;line-height:1.15;margin:0 0 8px}
 p{margin:0 0 20px}
 fieldset{border:0;margin:0;padding:0;min-width:0}
-.row{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;align-items:end;gap:10px;margin-bottom:10px;padding:12px;background:white;border:1px solid #cad6cc;border-radius:10px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px;margin-bottom:10px;padding:12px;background:white;border:1px solid #cad6cc;border-radius:10px}
+.timing{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 label{display:block;font-size:.85rem;font-weight:650}
 input,button{font:inherit;border-radius:7px;border:1px solid #84998b;padding:8px 10px;min-height:44px}
 input{display:block;width:100%;margin-top:4px}
@@ -22,13 +23,13 @@ button:disabled{opacity:.55;cursor:default}
 .actions{display:flex;flex-wrap:wrap;gap:8px}
 #status{margin-top:14px;min-height:1.5em}
 #status.error{color:#9b281e}
-@media(max-width:590px){.row{grid-template-columns:minmax(0,1fr) 95px}.row .actions{grid-column:1/-1}}
+@media(max-width:590px){.row{grid-template-columns:minmax(0,1fr)}.timing{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
 <main>
   <h1>Focus activities</h1>
-  <p>Set the activities and durations shown on this CYD.</p>
+  <p>Set each activity’s focus time, breaks, and number of focus sessions per cycle.</p>
   <form id="editor" hidden>
     <fieldset id="controls">
       <div id="activities"></div>
@@ -47,12 +48,19 @@ const controls = document.getElementById('controls');
 const list = document.getElementById('activities');
 const add = document.getElementById('add');
 const statusLine = document.getElementById('status');
+const durationFields = [
+  ['tomato_time', 'Focus time'],
+  ['short_break', 'Short break'],
+  ['long_break', 'Long break']
+];
 let rows = [];
 let revision;
 let maxActivities;
 let minSeconds;
 let maxSeconds;
+let maxAllGold;
 let maxNameBytes;
+let defaults;
 let checkTimer;
 
 function status(message, error = false) {
@@ -69,6 +77,31 @@ async function request(options) {
 
 function duration(seconds) {
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+}
+
+function editRow(activity) {
+  const row = {...activity};
+  for (const [key] of durationFields) row[key] = duration(activity[key]);
+  return row;
+}
+
+function readTiming(row, index) {
+  const timing = {};
+  for (const [key, label] of durationFields) {
+    const parts = /^(\d{1,3}):([0-5]\d)$/.exec(row[key].trim());
+    const seconds = parts ? Number(parts[1]) * 60 + Number(parts[2]) : 0;
+    if (seconds < minSeconds || seconds > maxSeconds) {
+      throw new Error(label + ' for activity ' + (index + 1) + ' must be between ' +
+        duration(minSeconds) + ' and ' + duration(maxSeconds) + ' (mm:ss).');
+    }
+    timing[key] = seconds;
+  }
+  const count = Number(row.all_gold);
+  if (!/^\d+$/.test(String(row.all_gold).trim()) || count < 1 || count > maxAllGold) {
+    throw new Error('Enter 1–' + maxAllGold + ' focus sessions per cycle for activity ' + (index + 1) + '.');
+  }
+  timing.all_gold = count;
+  return timing;
 }
 
 function button(text, label, click, disabled = false) {
@@ -109,10 +142,18 @@ function render() {
       button('↓', 'Move activity down', () => move(index, 1), index === rows.length - 1),
       button('Remove', 'Remove activity', () => {rows.splice(index, 1); render();})
     );
+    const timing = document.createElement('div');
+    timing.className = 'timing';
+    for (const [key, title] of durationFields) {
+      timing.append(field(title + ' (mm:ss)', row[key], value => {row[key] = value;}));
+    }
+    const count = field('Focus sessions per cycle', row.all_gold, value => {row.all_gold = value;});
+    count.firstElementChild.inputMode = 'numeric';
+    timing.append(count);
     element.append(
       field('Activity name', row.name, value => {row.name = value;}),
-      field('Time (mm:ss)', row.time, value => {row.time = value;}),
-      actions
+      actions,
+      timing
     );
     list.append(element);
   }
@@ -125,7 +166,9 @@ function apply(result) {
   maxNameBytes = result.maxNameBytes;
   minSeconds = result.minSeconds;
   maxSeconds = result.maxSeconds;
-  rows = result.activities.map(activity => ({...activity, time: duration(activity.seconds)}));
+  maxAllGold = result.maxAllGold;
+  defaults = result.defaults;
+  rows = result.activities.map(editRow);
   editor.hidden = false;
   render();
 }
@@ -165,7 +208,7 @@ async function load() {
 }
 
 add.addEventListener('click', () => {
-  rows.push({id: '', name: '', time: '25:00'});
+  rows.push(editRow({id: '', name: '', ...defaults}));
   render();
   list.lastElementChild.querySelector('input').focus();
 });
@@ -180,12 +223,7 @@ editor.addEventListener('submit', async event => {
       if (!name || new TextEncoder().encode(name).length > maxNameBytes) {
         throw new Error('Check the name for activity ' + (index + 1) + '. Use 1–' + maxNameBytes + ' bytes.');
       }
-      const parts = /^(\d{1,3}):([0-5]\d)$/.exec(row.time.trim());
-      const seconds = parts ? Number(parts[1]) * 60 + Number(parts[2]) : 0;
-      if (seconds < minSeconds || seconds > maxSeconds) {
-        throw new Error('Enter a duration in mm:ss between ' + duration(minSeconds) + ' and ' + duration(maxSeconds) + '.');
-      }
-      return {id: row.id, name, seconds};
+      return {id: row.id, name, ...readTiming(row, index)};
     });
     const result = await request({
       method: 'POST',

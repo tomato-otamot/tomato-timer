@@ -204,8 +204,7 @@ static bool readyToRecord(time_t now, int32_t epoch) {
 
 static void saveFinishedFocus(tomato::FocusTimer::State before) {
     using State = tomato::FocusTimer::State;
-    const auto after = focusTimer.state();
-    if (before == State::Running && (after == State::Completed || after == State::Stopped)) {
+    if (before == State::Focus && focusTimer.state() != State::Focus) {
         FocusSessions::save(focusTimer.activity(), focusStartedAt, focusTimer.actualSeconds(), focusEpoch);
     }
 }
@@ -258,10 +257,12 @@ static void drawTimerFrame(bool justPaired, QueueStatus queue, bool timeAndLinkR
     tft.fillScreen(TFT_WHITE);
     tft.fillRect(0, 0, 240, 42, TFT_NAVY);
     tft.setTextColor(TFT_WHITE, TFT_NAVY);
-    tft.drawString("Focus timer", 8, 12, 2);
+    const char *title = state == State::ShortBreak ? "Short break" :
+                        state == State::LongBreak ? "Long break" : "Focus timer";
+    tft.drawString(title, 8, 12, 2);
     tft.drawRightString("Settings", 230, 12, 2);
     tft.setTextColor(TFT_BLACK, TFT_WHITE);
-    if (!FocusSessions::canStart(queue)) {
+    if (!focusTimer.active() && !FocusSessions::canStart(queue)) {
         drawPendingSession(queue);
         return;
     }
@@ -270,18 +271,29 @@ static void drawTimerFrame(bool justPaired, QueueStatus queue, bool timeAndLinkR
         tft.drawCentreString("No activities", 120, 79, 2);
     } else {
         tft.drawCentreString(name, 120, 79, tft.textWidth(name, 2) <= 224 ? 2 : 1);
+        char progress[24];
+        snprintf(progress, sizeof(progress), "%lu of %lu complete",
+                 static_cast<unsigned long>(focusTimer.completedTomatoes()),
+                 static_cast<unsigned long>(focusTimer.activity().allGold));
+        tft.drawCentreString(progress, 120, 103, 2);
     }
     const char *message = "";
-    if (state != State::Running) {
-        if (queue == QueueStatus::Uploaded) message = "Session saved";
-        else if (state == State::Completed) message = "Focus complete";
-        else if (state == State::Stopped) message = "Focus stopped";
+    if (focusTimer.onBreak()) {
+        if (queue == QueueStatus::Uploaded || queue == QueueStatus::Acknowledged) message = "Focus synced";
+        else if (queue == QueueStatus::MemoryOnly) message = "Could not save to flash";
+        else message = "Focus saved. Sync pending.";
+    } else if (state != State::Focus) {
+        if (state == State::BreakComplete) message = "Break complete";
+        else if (state == State::FocusStopped) message = "Focus stopped";
+        else if (queue == QueueStatus::Uploaded) message = "Session saved";
         else if (name.isEmpty()) message = "Add one in Settings";
         else if (!timeAndLinkReady) message = "Waiting for internet time and link";
         else if (justPaired) message = "Device paired";
     }
     tft.drawCentreString(message, 120, 216, 2);
-    if (state == State::Running) {
+    if (focusTimer.onBreak()) {
+        drawSetupButton("Skip break");
+    } else if (state == State::Focus) {
         drawSetupButton("Finish early");
     } else if (!name.isEmpty()) {
         drawSetupButton("Next activity", 8, 108);
@@ -406,7 +418,7 @@ void loop() {
         dirty = true;
     }
     const uint32_t generation = Activities::generation();
-    if (activityGeneration != generation && focusTimer.state() != tomato::FocusTimer::State::Running) {
+    if (activityGeneration != generation && !focusTimer.active()) {
         activityGeneration = generation;
         focusTimer.setActivity(Activities::selected());
         dirty = true;
@@ -417,7 +429,7 @@ void loop() {
         if (linked) {
             const auto seconds = focusTimer.remaining(now);
             if (dirty) drawTimerFrame(justPaired, queue, timeAndLinkReady);
-            if (FocusSessions::canStart(queue) && (dirty || seconds != shownSeconds)) {
+            if ((focusTimer.active() || FocusSessions::canStart(queue)) && (dirty || seconds != shownSeconds)) {
                 drawCountdown(seconds);
                 shownSeconds = seconds;
             }
@@ -481,18 +493,19 @@ void loop() {
                         openAppSetup();
                         view = View::App;
                     }
+                } else if (focusTimer.active()) {
+                    const auto state = focusTimer.state();
+                    focusTimer.startOrStop(now);
+                    saveFinishedFocus(state);
+                    justPaired = false;
                 } else if (queue == QueueStatus::Stale) {
                     view = View::DiscardSession;
                 } else if (!FocusSessions::canStart(queue)) {
                     if (queue != QueueStatus::Uploading) FocusSessions::retryNow();
                 } else {
-                    const auto state = focusTimer.state();
-                    if (state == tomato::FocusTimer::State::Running) {
-                        focusTimer.startOrStop(now);
-                        saveFinishedFocus(state);
-                    } else if (x < 120) {
+                    if (x < 120) {
                         focusTimer.setActivity(Activities::selectNext());
-                    } else if (timeAndLinkReady && focusTimer.activity().seconds > 0) {
+                    } else if (timeAndLinkReady && focusTimer.activity().tomatoTime > 0) {
                         focusStartedAt = wallTime;
                         focusEpoch = epoch;
                         focusTimer.startOrStop(now);

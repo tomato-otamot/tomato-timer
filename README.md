@@ -58,4 +58,3 @@ deployment commands, see [Pair from a browser](device/README.md#pair-from-a-brow
 | `users/{uid}/activitiesConfig/current` | Latest activity list |
 | `users/{uid}/sessions/{sessionId}` | Completed and stopped focus sessions |
 
-The Stats page can also read activity lists stored by earlier firmware.

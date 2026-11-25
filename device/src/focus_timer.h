@@ -5,47 +5,67 @@
 namespace tomato {
 class FocusTimer {
 public:
-    enum class State { Ready, Running, Completed, Stopped };
+    enum class State { Ready, Focus, ShortBreak, LongBreak, FocusStopped, BreakComplete };
 
     State state() const { return state_; }
+    bool onBreak() const { return state_ == State::ShortBreak || state_ == State::LongBreak; }
+    bool active() const { return state_ == State::Focus || onBreak(); }
     uint32_t actualSeconds() const { return actualSeconds_; }
+    uint32_t completedTomatoes() const { return completedTomatoes_; }
     const Activities::Activity &activity() const { return activity_; }
 
     void setActivity(const Activities::Activity &activity) {
-        if (state_ == State::Running) return;
+        if (active()) return;
+        if (activity_.id != activity.id || activity_.allGold != activity.allGold) completedTomatoes_ = 0;
         activity_ = activity;
         state_ = State::Ready;
     }
 
     void startOrStop(uint32_t now) {
-        if (state_ == State::Running) {
-            finish(now);
-        } else if (activity().seconds > 0) {
+        if (state_ == State::Focus) {
+            finishFocus(now);
+        } else if (onBreak()) {
+            finishBreak();
+        } else if (activity().tomatoTime > 0) {
             startedAt_ = now;
             actualSeconds_ = 0;
-            state_ = State::Running;
+            state_ = State::Focus;
         }
     }
 
     uint32_t remaining(uint32_t now) const {
-        if (state_ == State::Completed) return 0;
-        if (state_ != State::Running) return activity().seconds;
+        if (!active()) return activity().tomatoTime;
+        const uint32_t duration = state_ == State::ShortBreak ? activity().shortBreak :
+                                  state_ == State::LongBreak ? activity().longBreak : activity().tomatoTime;
         const uint32_t elapsed = (now - startedAt_) / 1000;
-        return elapsed < activity().seconds ? activity().seconds - elapsed : 0;
+        return elapsed < duration ? duration - elapsed : 0;
     }
 
     void tick(uint32_t now) {
-        if (state_ == State::Running && remaining(now) == 0) finish(now);
+        if (!active() || remaining(now) != 0) return;
+        if (state_ == State::Focus) finishFocus(now);
+        else finishBreak();
     }
 
 private:
-    void finish(uint32_t now) {
+    void finishFocus(uint32_t now) {
         const auto left = remaining(now);
-        actualSeconds_ = activity().seconds - left;
-        state_ = left == 0 ? State::Completed : State::Stopped;
+        actualSeconds_ = activity().tomatoTime - left;
+        if (left > 0) {
+            state_ = State::FocusStopped;
+            return;
+        }
+        ++completedTomatoes_;
+        state_ = completedTomatoes_ >= activity().allGold ? State::LongBreak : State::ShortBreak;
+        startedAt_ = now;
     }
 
-    uint32_t startedAt_ = 0, actualSeconds_ = 0;
+    void finishBreak() {
+        if (state_ == State::LongBreak) completedTomatoes_ = 0;
+        state_ = State::BreakComplete;
+    }
+
+    uint32_t startedAt_ = 0, actualSeconds_ = 0, completedTomatoes_ = 0;
     Activities::Activity activity_;
     State state_ = State::Ready;
 };
