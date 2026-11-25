@@ -82,9 +82,14 @@ the CYD syncs its clock over the internet before starting a dated session.
 
 | Path | Purpose |
 | --- | --- |
-| `device/device.ino` | Wi-Fi, clock sync, timer state, and Firestore session uploads |
-| `device/CYDStandalone.h` | Touchscreen, buttons, pairing, device authentication, and pending-session storage |
-| `device/CYDActivities.h` and `device/activity_page.h` | Local activity editor, storage, and Firestore sync |
+| `device/device.ino` | Startup, Wi-Fi setup, clock sync, and the main loop |
+| `device/cyd_ui.cpp` | Touchscreen, buttons, LEDs, and pairing QR display |
+| `device/device_auth.cpp` | Firebase device sign-in, pairing, and token renewal |
+| `device/firebase_client.cpp` | Secure Firebase requests, timestamps, and document ID helpers |
+| `device/focus_sessions.cpp` | Focus timer, pending-session storage, and Firestore uploads |
+| `device/activities.cpp` | Activity selection, validation, flash storage, and Firestore sync |
+| `device/activity_editor.cpp` | Local web server and activity API |
+| `device/web/activities.html` | Activity editor page embedded in the firmware by PlatformIO |
 | `hosting/esp32-pair/` | One-time Google account pairing |
 | `hosting/stats/` | Private focus statistics and synced activity lists |
 | `firestore.rules` | Access rules for paired boards and their owners |
