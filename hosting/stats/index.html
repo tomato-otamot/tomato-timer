@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f1f4ee">
+  <title>Focus stats</title>
+  <link rel="stylesheet" href="./stats.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <span class="brand">Pomodoro</span>
+      <div id="account" class="account" hidden>
+        <span id="account-name"></span>
+        <button id="sign-out" type="button">Sign out</button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <h1>Focus stats</h1>
+    <section id="sign-in-panel" class="card sign-in" aria-labelledby="sign-in-title">
+      <h2 id="sign-in-title">Your sessions and activities</h2>
+      <p>Use the Google account you paired with the CYD.</p>
+      <button id="sign-in" class="primary" type="button" disabled>Continue with Google</button>
+    </section>
+    <p id="auth-status" class="notice" role="status">Loading sign-in…</p>
+
+    <div id="dashboard" hidden>
+      <div class="toolbar">
+        <label for="range">Date range</label>
+        <select id="range">
+          <option value="7">Last 7 days</option>
+          <option value="30" selected>Last 30 days</option>
+          <option value="90">Last 90 days</option>
+        </select>
+        <button id="refresh" type="button">Refresh</button>
+      </div>
+      <p id="history-status" class="notice" role="status"></p>
+
+      <div id="history" hidden>
+        <div class="summary">
+          <dl class="card metric"><dt>Total focus time</dt><dd id="focus-total"></dd></dl>
+          <dl class="card metric"><dt>Sessions</dt><dd id="session-total"></dd></dl>
+          <dl class="card metric"><dt>Days with focus</dt><dd id="day-total"></dd></dl>
+        </div>
+        <section class="card" aria-labelledby="daily-heading">
+          <h2 id="daily-heading">Focus by day</h2>
+          <p class="caption">Actual focus time, grouped by session start in your time zone.</p>
+          <div class="daily">
+            <div class="axis" aria-hidden="true">
+              <span id="axis-max"></span><span id="axis-mid"></span><span>0s</span>
+            </div>
+            <div id="daily-scroll" class="daily-scroll">
+              <ol id="daily-bars" class="daily-bars" aria-label="Daily focus totals"></ol>
+            </div>
+          </div>
+          <p id="daily-detail" class="chart-detail" aria-live="polite"></p>
+        </section>
+        <section class="card" aria-labelledby="activity-heading">
+          <h2 id="activity-heading">Time by activity</h2>
+          <ol id="activity-bars" class="activity-bars"></ol>
+        </section>
+        <section class="card" aria-labelledby="recent-heading">
+          <h2 id="recent-heading">Recent sessions</h2>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th scope="col">Activity</th><th scope="col">Started</th><th scope="col">Focus time</th><th scope="col">Outcome</th></tr></thead>
+              <tbody id="recent-sessions"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <section class="card" aria-labelledby="settings-heading">
+        <h2 id="settings-heading">Last synced activities</h2>
+        <p id="device-status" class="caption" role="status"></p>
+        <div id="devices" class="devices"></div>
+      </section>
+    </div>
+  </main>
+  <script type="module">
+    import('./stats.js').catch(() => {
+      document.getElementById('auth-status').textContent = 'Could not load sign-in. Check your connection and reload.';
+    });
+  </script>
+</body>
+</html>

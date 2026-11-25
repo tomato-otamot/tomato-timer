@@ -1,0 +1,156 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function ownsUser(uid) {
+      return googleUser() && request.auth.uid == uid;
+    }
+
+    function googleUser() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
+    function deviceIdentity() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+
+    function boundDevice(uid) {
+      let binding = get(/databases/$(database)/documents/deviceBindings/$(request.auth.uid)).data;
+      return binding.ownerUid == uid && binding.deviceId == request.resource.data.deviceId;
+    }
+
+    function canWriteSession(uid) {
+      return ownsUser(uid) || (deviceIdentity() && boundDevice(uid));
+    }
+
+    // Read-only access for the account and device-link onboarding flow.
+    match /users/{uid} {
+      allow get: if isOwner(uid);
+    }
+
+    match /userDeviceLinks/{uid} {
+      // A missing document is also readable by its user (onboarding).
+      allow get: if isOwner(uid);
+    }
+
+    match /devices/{deviceId} {
+      allow get: if isOwner(resource.data.ownerUid);
+    }
+
+    match /pairingSessions/{sessionId} {
+      allow get: if isOwner(resource.data.userId);
+    }
+
+    function validPairing() {
+      let pairing = request.resource.data;
+      return pairing.keys().hasOnly(['deviceId', 'ownerUid', 'code', 'expiresAt'])
+        && pairing.deviceId.matches('^esp32-[0-9a-f]{12}$')
+        && pairing.ownerUid == ''
+        && pairing.code.matches('^[0-9a-f]{32}$')
+        && pairing.expiresAt is timestamp
+        && pairing.expiresAt > request.time
+        && pairing.expiresAt <= request.time + duration.value(11, 'm');
+    }
+
+    match /deviceBindings/{deviceUid} {
+      function thisDevice() {
+        return deviceIdentity() && request.auth.uid == deviceUid;
+      }
+
+      function confirmedOwner() {
+        return googleUser() && resource.data.ownerUid == request.auth.uid;
+      }
+
+      function confirmPairing() {
+        return googleUser()
+          && resource.data.ownerUid == ''
+          && resource.data.expiresAt > request.time
+          && request.resource.data.ownerUid == request.auth.uid
+          && request.resource.data.code == ''
+          && request.resource.data.proof == resource.data.code
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ownerUid', 'code', 'proof']);
+      }
+
+      allow get: if thisDevice() || confirmedOwner();
+      allow list: if confirmedOwner();
+      allow create: if thisDevice() && validPairing();
+      allow update: if confirmPairing()
+        || (thisDevice() && resource.data.ownerUid == '' && validPairing());
+      allow delete: if confirmedOwner();
+    }
+
+    function validSession() {
+      let s = request.resource.data;
+      return s.keys().hasAll([
+          'deviceId', 'activityId', 'activityNameAtStart', 'startedAt',
+          'endedAt', 'actualFocusSeconds', 'plannedFocusSeconds', 'outcome'
+        ])
+        && s.keys().hasOnly([
+          'deviceId', 'activityId', 'activityNameAtStart', 'startedAt',
+          'endedAt', 'actualFocusSeconds', 'plannedFocusSeconds', 'outcome'
+        ])
+        && s.deviceId is string && s.deviceId.size() > 0 && s.deviceId.size() <= 80
+        && s.activityId is string && s.activityId.matches('^[A-Za-z0-9_-]{1,64}$')
+        && s.activityNameAtStart is string
+        && s.activityNameAtStart.size() > 0 && s.activityNameAtStart.size() <= 80
+        && s.startedAt is timestamp && s.endedAt is timestamp
+        && s.endedAt >= s.startedAt
+        && s.actualFocusSeconds is int && s.actualFocusSeconds >= 0
+        && s.actualFocusSeconds <= 86400
+        && s.plannedFocusSeconds is int && s.plannedFocusSeconds >= 5
+        && s.plannedFocusSeconds <= 28800
+        && s.outcome in ['completed', 'stopped'];
+    }
+
+    match /users/{uid}/sessions/{sessionId} {
+      allow read: if ownsUser(uid);
+      allow create: if canWriteSession(uid) && validSession();
+      // Replaying the exact same session after a lost acknowledgement is safe.
+      allow update: if canWriteSession(uid) && validSession()
+        && request.resource.data == resource.data;
+      allow delete: if false;
+    }
+
+    function validActivity(activity) {
+      return activity is map
+        && activity.keys().hasOnly(['id', 'name', 'seconds'])
+        && activity.id is string && activity.id.matches('^[A-Za-z0-9_-]{1,32}$')
+        && activity.name is string && activity.name.size() > 0 && activity.name.size() <= 40
+        && activity.seconds is int && activity.seconds >= 5 && activity.seconds <= 28800;
+    }
+
+    function validActivityAt(activities, index) {
+      return activities.size() <= index || validActivity(activities[index]);
+    }
+
+    function validActivitySettings() {
+      let settings = request.resource.data;
+      let activities = settings.activities;
+      return settings.keys().hasOnly(['deviceId', 'revision', 'activities'])
+        && settings.revision is string && settings.revision.matches('^[A-Za-z0-9_-]{1,32}$')
+        && activities is list && activities.size() <= 10
+        && validActivityAt(activities, 0)
+        && validActivityAt(activities, 1)
+        && validActivityAt(activities, 2)
+        && validActivityAt(activities, 3)
+        && validActivityAt(activities, 4)
+        && validActivityAt(activities, 5)
+        && validActivityAt(activities, 6)
+        && validActivityAt(activities, 7)
+        && validActivityAt(activities, 8)
+        && validActivityAt(activities, 9);
+    }
+
+    match /users/{uid}/devices/{deviceUid}/settings/activities {
+      allow read: if ownsUser(uid);
+      allow create, update: if deviceIdentity()
+        && request.auth.uid == deviceUid
+        && boundDevice(uid)
+        && validActivitySettings();
+    }
+    // All other paths are denied by default. Use a dedicated PoC project.
+  }
+}
