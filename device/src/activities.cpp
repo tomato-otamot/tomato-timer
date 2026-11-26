@@ -10,9 +10,13 @@
 
 namespace Activities {
 namespace {
-constexpr uint32_t MinSeconds = 5;
-constexpr uint32_t MaxSeconds = 8 * 60 * 60;
-constexpr uint32_t MaxAllGold = 99;
+constexpr uint32_t SecondsPerMinute = 60;
+constexpr uint32_t MinSeconds = SecondsPerMinute;
+constexpr uint32_t MaxSeconds = 99 * SecondsPerMinute;
+constexpr uint32_t MaxAllGold = 10;
+constexpr uint32_t SavedMinSeconds = 5;
+constexpr uint32_t SavedMaxSeconds = 8 * 60 * 60;
+constexpr uint32_t SavedMaxAllGold = 99;
 std::atomic<uint32_t> changed{0};
 SemaphoreHandle_t catalogLock;
 String syncedRevision;
@@ -69,17 +73,22 @@ bool validName(const String &name) {
   return true;
 }
 
-bool readDuration(JsonVariantConst value, uint32_t &seconds) {
+bool readDuration(JsonVariantConst value, uint32_t &seconds, bool editing) {
   seconds = value | 0U;
-  return value.is<uint32_t>() && seconds >= MinSeconds && seconds <= MaxSeconds;
+  if (!value.is<uint32_t>()) return false;
+  if (editing) {
+    return seconds >= MinSeconds && seconds <= MaxSeconds && seconds % SecondsPerMinute == 0;
+  }
+  return seconds >= SavedMinSeconds && seconds <= SavedMaxSeconds;
 }
 
-bool readTiming(JsonObjectConst item, Activity &activity) {
+bool readTiming(JsonObjectConst item, Activity &activity, bool editing) {
+  const uint32_t maxAllGold = editing ? MaxAllGold : SavedMaxAllGold;
   activity.allGold = item["all_gold"] | 0U;
-  return readDuration(item["tomato_time"], activity.tomatoTime) &&
-         readDuration(item["short_break"], activity.shortBreak) &&
-         item["all_gold"].is<uint32_t>() && activity.allGold >= 1 && activity.allGold <= MaxAllGold &&
-         readDuration(item["long_break"], activity.longBreak);
+  return readDuration(item["tomato_time"], activity.tomatoTime, editing) &&
+         readDuration(item["short_break"], activity.shortBreak, editing) &&
+         item["all_gold"].is<uint32_t>() && activity.allGold >= 1 && activity.allGold <= maxAllGold &&
+         readDuration(item["long_break"], activity.longBreak, editing);
 }
 
 bool readList(JsonArrayConst array, Activity *result, bool editing) {
@@ -90,7 +99,7 @@ bool readList(JsonArrayConst array, Activity *result, bool editing) {
     String name = item["name"] | "";
     Activity activity;
     name.trim();
-    if (!item["id"].is<const char *>() || !validName(name) || !readTiming(item, activity)) {
+    if (!item["id"].is<const char *>() || !validName(name) || !readTiming(item, activity, editing)) {
       return false;
     }
     if (editing && id.isEmpty()) {

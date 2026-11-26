@@ -76,11 +76,11 @@ bool allowLocalEditor() {
   if (WiFi.status() != WL_CONNECTED ||
       (remote & subnet) != (static_cast<uint32_t>(address) & subnet) ||
       (host != ip && host != ip + ":80")) {
-    sendError(403, "LOCAL_ADDRESS_REQUIRED", "Open the activity editor using the IP on the CYD screen.");
+    sendError(403, "LOCAL_ADDRESS_REQUIRED", "Open the recipe editor using the address on the CYD screen.");
     return false;
   }
   if (!deviceLinked()) {
-    sendError(403, "PAIR_FIRST", "Pair the CYD from its touchscreen before editing activities.");
+    sendError(403, "PAIR_FIRST", "Pair the CYD from its touchscreen before editing recipes.");
     return false;
   }
   return true;
@@ -89,7 +89,7 @@ bool allowLocalEditor() {
 void saveList(const char *body) {
   JsonDocument request;
   if (deserializeJson(request, body, DeserializationOption::NestingLimit(5))) {
-    sendError(400, "INVALID_JSON", "Could not read the activity list.");
+    sendError(400, "INVALID_JSON", "Could not read the recipe list.");
     return;
   }
 
@@ -99,13 +99,13 @@ void saveList(const char *body) {
       sendList();
       break;
     case SaveResult::Conflict:
-      sendError(409, "LIST_CHANGED", "The device has a newer list. Reload from the device and try again.");
+      sendError(409, "LIST_CHANGED", "The CYD has a newer recipe list. Reload from the device and try again.");
       break;
     case SaveResult::Invalid:
-      sendError(400, "INVALID_ACTIVITIES", "Check the activity names, durations, and focus sessions per cycle.");
+      sendError(400, "INVALID_ACTIVITIES", "Check the recipe names, durations, and tomatoes per All Gold.");
       break;
     case SaveResult::StorageUnavailable:
-      sendError(503, "STORAGE_UNAVAILABLE", "The board could not save the activity list to flash.");
+      sendError(503, "STORAGE_UNAVAILABLE", "The CYD could not save the recipe list.");
       break;
   }
 }
@@ -136,13 +136,13 @@ class SaveActivityRequest : public RequestHandler {
     if (!allowLocalEditor()) return true;
     const String origin = listener->header("Origin");
     if (!origin.isEmpty() && origin != "http://" + WiFi.localIP().toString()) {
-      sendError(403, "ORIGIN_NOT_ALLOWED", "Open the activity editor directly on the CYD.");
+      sendError(403, "ORIGIN_NOT_ALLOWED", "Open the recipe editor using the address on the CYD screen.");
     } else if (!received) {
-      sendError(415, "JSON_REQUIRED", "Send the activity list as JSON.");
+      sendError(415, "JSON_REQUIRED", "Send the recipe list as JSON.");
     } else if (length == -2) {
-      sendError(413, "LIST_TOO_LARGE", "The activity list is too large.");
+      sendError(413, "LIST_TOO_LARGE", "The recipe list is too large.");
     } else if (length <= 0) {
-      sendError(400, "INCOMPLETE_BODY", "The complete activity list did not arrive.");
+      sendError(400, "INCOMPLETE_BODY", "The CYD did not receive the complete recipe list. Try saving again.");
     } else {
       saveList(body);
     }

@@ -4,52 +4,197 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Focus activities</title>
+<title>Recipes</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#eef2eb;color:#172e22;font:16px/1.5 system-ui,sans-serif}
-main{max-width:740px;margin:auto;padding:32px 16px}
-h1{font-size:2rem;line-height:1.15;margin:0 0 8px}
-p{margin:0 0 20px}
-fieldset{border:0;margin:0;padding:0;min-width:0}
-.row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px;margin-bottom:10px;padding:12px;background:white;border:1px solid #cad6cc;border-radius:10px}
-.timing{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-label{display:block;font-size:.85rem;font-weight:650}
-input,button{font:inherit;border-radius:7px;border:1px solid #84998b;padding:8px 10px;min-height:44px}
-input{display:block;width:100%;margin-top:4px}
-button{cursor:pointer;background:white;color:#234834}
-button:disabled{opacity:.55;cursor:default}
-.primary{background:#234834;color:white;border-color:#234834}
-.actions{display:flex;flex-wrap:wrap;gap:8px}
-#status{margin-top:14px;min-height:1.5em}
-#status.error{color:#9b281e}
-@media(max-width:590px){.row{grid-template-columns:minmax(0,1fr)}.timing{grid-template-columns:repeat(2,minmax(0,1fr))}}
+:root {
+  color-scheme: dark;
+  --screen: #141619;
+  --card: #1e2227;
+  --control: #2a3037;
+  --control-hover: #414a55;
+  --ink: #fff;
+  --border: #343b43;
+  --input-border: #69737e;
+  --focus-red: #ff7163;
+  --break-teal: #5ad7c5;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--screen);
+  color: var(--ink);
+  font: 1rem/1.5 Helvetica, Arial, sans-serif;
+}
+main { max-width: 860px; margin: auto; padding: clamp(28px, 5vw, 60px) 20px; }
+h1 {
+  margin: 0 0 12px;
+  font-size: clamp(2.25rem, 6vw, 3rem);
+  line-height: 1.05;
+}
+.cycle-guide { margin: 0 0 24px; font-size: .85rem; }
+.cycle-guide figcaption { margin-bottom: 12px; }
+.cycle-flow, .cycle-tail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.cycle-flow { align-items: flex-end; }
+.cycle-tail { min-height: 44px; }
+.cycle-group { min-width: 0; text-align: center; }
+.cycle-title { display: block; margin: 0 0 6px; }
+.cycle-steps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--input-border);
+  border-radius: 10px;
+  background: var(--card);
+  list-style: none;
+}
+.cycle-tomato, .cycle-break {
+  padding: 3px 6px;
+  border: 1px solid var(--focus-red);
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.cycle-break { border-color: var(--break-teal); }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+}
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#status { flex: 1 1 9rem; margin: 0; font-size: .875rem; }
+#status[data-state="edited"], #status[data-state="error"] { font-weight: 700; }
+
+#activities { display: grid; gap: 12px; }
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
+}
+.timing {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px;
+}
+label { display: block; font-size: .85rem; font-weight: 650; }
+input, button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  color: var(--ink);
+  font: inherit;
+}
+input { display: block; width: 100%; margin-top: 5px; background: var(--screen); }
+.recipe-name input { font-size: 1.125rem; font-weight: 650; }
+.timing input { font-size: 1rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.input-with-unit { display: block; position: relative; margin-top: 5px; }
+.input-with-unit input { margin-top: 0; padding-right: 3rem; }
+.unit {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+button { background: var(--control); cursor: pointer; font-size: .875rem; font-weight: 650; }
+button:hover:not(:disabled) { background: var(--control-hover); }
+button:disabled { opacity: .55; cursor: default; }
+input:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.primary { background: #39414b; border-color: var(--focus-red); }
+.add-action { display: flex; justify-content: center; margin-top: 18px; }
+.add-action button { border-color: var(--break-teal); }
+.remove {
+  width: 44px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 1;
+}
+
+@media (max-width: 590px) {
+  main { padding-inline: 14px; }
+  .timing { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 </style>
 </head>
 <body>
 <main>
-  <h1>Focus activities</h1>
-  <p>Set each activity’s focus time, breaks, and number of focus sessions per cycle.</p>
-  <form id="editor" hidden>
-    <fieldset id="controls">
+  <h1>Recipes</h1>
+  <figure class="cycle-guide">
+    <figcaption>A tomato is one focus session. Each recipe sets how many tomatoes you need to reach All Gold.</figcaption>
+    <div class="cycle-flow">
+      <div class="cycle-group">
+        <strong class="cycle-title" id="example-cycle">All Gold</strong>
+        <ol class="cycle-steps" role="list" aria-labelledby="example-cycle">
+          <li class="cycle-tomato">Tomato</li>
+          <li>Short break</li>
+          <li class="cycle-tomato">Tomato</li>
+          <li>Short break</li>
+          <li class="cycle-tomato">Tomato</li>
+        </ol>
+      </div>
+      <div class="cycle-tail">
+        <span aria-hidden="true">→</span>
+        <span class="cycle-break">Long break</span>
+        <span aria-hidden="true">→</span>
+        <span>Next All Gold</span>
+      </div>
+    </div>
+  </figure>
+  <form id="editor">
+    <fieldset id="controls" disabled>
+      <div class="toolbar">
+        <p id="status" role="status">Loading recipes…</p>
+        <div class="actions">
+          <button type="submit" class="primary" id="save" disabled>Save to device</button>
+          <button type="button" id="reload">Reload from device</button>
+        </div>
+      </div>
       <div id="activities"></div>
-      <div class="actions">
-        <button type="button" id="add">Add activity</button>
-        <button type="submit" class="primary">Save to device</button>
-        <button type="button" id="reload">Reload from device</button>
+      <div class="add-action">
+        <button type="button" id="add" disabled>Add recipe</button>
       </div>
     </fieldset>
   </form>
-  <p id="status" role="status">Loading activities…</p>
 </main>
 <script>
 const editor = document.getElementById('editor');
 const controls = document.getElementById('controls');
 const list = document.getElementById('activities');
 const add = document.getElementById('add');
+const save = document.getElementById('save');
 const statusLine = document.getElementById('status');
 const durationFields = [
-  ['tomato_time', 'Focus time'],
+  ['tomato_time', 'Tomato length'],
   ['short_break', 'Short break'],
   ['long_break', 'Long break']
 ];
@@ -62,10 +207,17 @@ let maxAllGold;
 let maxNameBytes;
 let defaults;
 let checkTimer;
+let edited = false;
 
-function status(message, error = false) {
+function status(message, state = 'neutral') {
   statusLine.textContent = message;
-  statusLine.className = error ? 'error' : '';
+  statusLine.dataset.state = state;
+}
+
+function markEdited() {
+  edited = true;
+  clearTimeout(checkTimer);
+  status('Unsaved changes', 'edited');
 }
 
 async function request(options) {
@@ -75,59 +227,57 @@ async function request(options) {
   return result;
 }
 
-function duration(seconds) {
-  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
-}
-
 function editRow(activity) {
   const row = {...activity};
-  for (const [key] of durationFields) row[key] = duration(activity[key]);
+  for (const [key] of durationFields) {
+    row[key] = String(Number((activity[key] / 60).toFixed(2)));
+  }
   return row;
 }
 
 function readTiming(row, index) {
   const timing = {};
   for (const [key, label] of durationFields) {
-    const parts = /^(\d{1,3}):([0-5]\d)$/.exec(row[key].trim());
-    const seconds = parts ? Number(parts[1]) * 60 + Number(parts[2]) : 0;
-    if (seconds < minSeconds || seconds > maxSeconds) {
-      throw new Error(label + ' for activity ' + (index + 1) + ' must be between ' +
-        duration(minSeconds) + ' and ' + duration(maxSeconds) + ' (mm:ss).');
+    const minutes = row[key].trim();
+    const seconds = Number(minutes) * 60;
+    if (!/^\d+$/.test(minutes) || seconds < minSeconds || seconds > maxSeconds) {
+      throw new Error(label + ' for recipe ' + (index + 1) + ' must be entered in whole minutes from ' +
+        minSeconds / 60 + ' to ' + maxSeconds / 60 + '.');
     }
     timing[key] = seconds;
   }
   const count = Number(row.all_gold);
   if (!/^\d+$/.test(String(row.all_gold).trim()) || count < 1 || count > maxAllGold) {
-    throw new Error('Enter 1–' + maxAllGold + ' focus sessions per cycle for activity ' + (index + 1) + '.');
+    throw new Error('Enter 1–' + maxAllGold + ' tomatoes per All Gold for recipe ' + (index + 1) + '.');
   }
   timing.all_gold = count;
   return timing;
 }
 
-function button(text, label, click, disabled = false) {
-  const control = document.createElement('button');
-  control.type = 'button';
-  control.textContent = text;
-  control.setAttribute('aria-label', label);
-  control.disabled = disabled;
-  control.addEventListener('click', click);
-  return control;
-}
-
-function field(title, value, edit) {
+function field(title, value, edit, minutes = false) {
   const label = document.createElement('label');
   label.textContent = title;
   const input = document.createElement('input');
   input.value = value;
-  input.addEventListener('input', () => edit(input.value));
-  label.append(input);
+  input.addEventListener('input', () => {
+    edit(input.value);
+    markEdited();
+  });
+  if (minutes) {
+    input.inputMode = 'numeric';
+    input.setAttribute('aria-label', title + ' in minutes');
+    const wrapper = document.createElement('span');
+    wrapper.className = 'input-with-unit';
+    const unit = document.createElement('span');
+    unit.className = 'unit';
+    unit.textContent = 'min';
+    unit.setAttribute('aria-hidden', 'true');
+    wrapper.append(input, unit);
+    label.append(wrapper);
+  } else {
+    label.append(input);
+  }
   return label;
-}
-
-function move(index, direction) {
-  const [row] = rows.splice(index, 1);
-  rows.splice(index + direction, 0, row);
-  render();
 }
 
 function render() {
@@ -135,26 +285,29 @@ function render() {
   for (const [index, row] of rows.entries()) {
     const element = document.createElement('div');
     element.className = 'row';
-    const actions = document.createElement('div');
-    actions.className = 'actions';
-    actions.append(
-      button('↑', 'Move activity up', () => move(index, -1), index === 0),
-      button('↓', 'Move activity down', () => move(index, 1), index === rows.length - 1),
-      button('Remove', 'Remove activity', () => {rows.splice(index, 1); render();})
-    );
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'remove';
+    remove.textContent = '×';
+    remove.setAttribute('aria-label', 'Remove recipe ' + (index + 1));
+    remove.addEventListener('click', () => {
+      rows.splice(index, 1);
+      render();
+      markEdited();
+      const nextCard = list.children[index] ?? list.lastElementChild;
+      (nextCard?.querySelector('.remove') ?? add).focus();
+    });
     const timing = document.createElement('div');
     timing.className = 'timing';
     for (const [key, title] of durationFields) {
-      timing.append(field(title + ' (mm:ss)', row[key], value => {row[key] = value;}));
+      timing.append(field(title, row[key], value => {row[key] = value;}, true));
     }
-    const count = field('Focus sessions per cycle', row.all_gold, value => {row.all_gold = value;});
+    const count = field('Tomatoes per All Gold', row.all_gold, value => {row.all_gold = value;});
     count.firstElementChild.inputMode = 'numeric';
     timing.append(count);
-    element.append(
-      field('Activity name', row.name, value => {row.name = value;}),
-      actions,
-      timing
-    );
+    const name = field('Recipe name', row.name, value => {row.name = value;});
+    name.className = 'recipe-name';
+    element.append(name, remove, timing);
     list.append(element);
   }
   add.disabled = rows.length >= maxActivities;
@@ -169,7 +322,8 @@ function apply(result) {
   maxAllGold = result.maxAllGold;
   defaults = result.defaults;
   rows = result.activities.map(editRow);
-  editor.hidden = false;
+  edited = false;
+  save.disabled = false;
   render();
 }
 
@@ -178,16 +332,16 @@ function watchSync(expectedRevision) {
   checkTimer = setTimeout(async () => {
     try {
       const result = await request();
-      if (revision !== expectedRevision) return;
+      if (edited || controls.disabled || revision !== expectedRevision) return;
       if (result.revision !== expectedRevision) {
-        status('The device has a newer list. Reload from the device before saving.');
+        status('The CYD has a newer recipe list. Reload from the device before saving.', 'error');
       } else if (result.synced) {
-        status('Saved to device and copied to Firestore.');
+        status('Synced', 'synced');
       } else {
         watchSync(expectedRevision);
       }
     } catch {
-      if (revision === expectedRevision) watchSync(expectedRevision);
+      if (!edited && !controls.disabled && revision === expectedRevision) watchSync(expectedRevision);
     }
   }, 4000);
 }
@@ -195,13 +349,18 @@ function watchSync(expectedRevision) {
 async function load() {
   clearTimeout(checkTimer);
   controls.disabled = true;
+  status('Loading recipes…');
   try {
     const result = await request();
     apply(result);
-    status(result.synced ? 'Activity list is up to date.' : 'Activity list loaded from the device. Firestore sync is pending.');
-    if (!result.synced) watchSync(revision);
+    if (result.synced) {
+      status('Synced', 'synced');
+    } else {
+      status('Loaded from CYD · sync pending');
+      watchSync(revision);
+    }
   } catch (error) {
-    status(error.message, true);
+    status(error.message, 'error');
   } finally {
     controls.disabled = false;
   }
@@ -210,31 +369,38 @@ async function load() {
 add.addEventListener('click', () => {
   rows.push(editRow({id: '', name: '', ...defaults}));
   render();
+  markEdited();
   list.lastElementChild.querySelector('input').focus();
 });
 document.getElementById('reload').addEventListener('click', load);
 editor.addEventListener('submit', async event => {
   event.preventDefault();
+  if (!revision) return;
   clearTimeout(checkTimer);
   controls.disabled = true;
   try {
     const activities = rows.map((row, index) => {
       const name = row.name.trim();
       if (!name || new TextEncoder().encode(name).length > maxNameBytes) {
-        throw new Error('Check the name for activity ' + (index + 1) + '. Use 1–' + maxNameBytes + ' bytes.');
+        throw new Error('Check the name for recipe ' + (index + 1) + '. Use 1–' + maxNameBytes + ' bytes.');
       }
       return {id: row.id, name, ...readTiming(row, index)};
     });
+    status('Saving to CYD…');
     const result = await request({
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({revision, activities})
     });
     apply(result);
-    status(result.synced ? 'Saved to device and copied to Firestore.' : 'Saved to device. Firestore sync is pending.');
-    if (!result.synced) watchSync(revision);
+    if (result.synced) {
+      status('Synced', 'synced');
+    } else {
+      status('Saved to CYD · sync pending');
+      watchSync(revision);
+    }
   } catch (error) {
-    status(error.message, true);
+    status(error.message, 'error');
   } finally {
     controls.disabled = false;
   }
