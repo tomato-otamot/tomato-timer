@@ -92,12 +92,13 @@ paired before this update can recover the link once online after the updated
 `pairingSessions` Function is deployed. No new rules are needed for that check.
 
 Use the arrows beside the timer ring to choose a recipe. Tap inside the ring
-to start cooking. Tap again to stop early and record the time worked.
+or press the physical Start/Stop button to start cooking. Tap or press again
+to stop early and record the time worked.
 Each focus session is a tomato. There’s a short break between tomatoes.
 Finish the number set in your recipe to make **All Gold** and start a
-long break. When the break ends, tap inside the ring to start the next tomato.
-**Skip break** ends the break immediately. Switching recipes or restarting
-the board starts a new cycle.
+long break. When the break ends, tap the ring or press the button to start the
+next tomato. During a break, press the physical button or tap **Skip break**
+to end the break. Switching recipes or restarting the board starts a new cycle.
 The countdown and breaks run on the board even while offline.
 
 ## Edit recipes
@@ -151,7 +152,7 @@ firmware's normal USB upload to preserve data in flash.
 
 ## CYD pin mapping
 
-| Display signal | ESP32 GPIO |
+| Signal | ESP32 GPIO |
 | --- | ---: |
 | TFT SCLK | 14 |
 | TFT MOSI | 13 |
@@ -164,6 +165,10 @@ firmware's normal USB upload to preserve data in flash.
 | Touch MISO | 39 |
 | Touch CS | 33 |
 | Touch IRQ | 36 |
+| Start/Stop button (CN1 IO27) | 27 |
+
+Use a normally open momentary switch. Connect **COM** to **GND** and **NO**
+to **IO27** on **CN1**. The firmware enables the internal pull-up.
 
 ## macOS USB notes
 

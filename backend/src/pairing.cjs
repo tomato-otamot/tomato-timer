@@ -271,9 +271,13 @@ function pairing(db) {
         const [link, dev] = await tx.getAll(db.doc(`userDeviceLinks/${uid}`), db.doc(`devices/${id}`));
         requireThat(link.exists && link.get('deviceId') === id && dev.exists &&
           dev.get('ownerUid') === uid && dev.get('ownership') === 'paired', 409, 'link-mismatch');
+        const nextEpoch = (dev.get('pairingEpoch') ?? 0) + 1;
         tx.delete(link.ref);
         tx.update(dev.ref, { ownerUid: null, ownership: 'unclaimed', linkedAt: FieldValue.delete(),
-          pairingEpoch: FieldValue.increment(1) });
+          pairingEpoch: nextEpoch });
+        tx.set(db.doc(`users/${uid}/timer/current`), {
+          deviceId: id, pairingEpoch: nextEpoch, state: 'stopped', updatedAt: FieldValue.serverTimestamp(),
+        });
       });
       return { deviceId: id, status: 'unlinked' };
     },
