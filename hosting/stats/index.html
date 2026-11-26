@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f1f4ee">
-  <title>Focus stats</title>
+  <meta name="theme-color" content="#141619">
+  <title>Tomato stats</title>
   <link rel="stylesheet" href="./stats.css">
 </head>
 <body>
   <header class="topbar">
     <div class="wrap topbar-inner">
-      <span class="brand">Pomodoro</span>
+      <span class="brand">Tomato</span>
       <div id="account" class="account" hidden>
         <span id="account-name"></span>
         <button id="sign-out" type="button">Sign out</button>
@@ -18,9 +18,9 @@
     </div>
   </header>
   <main class="wrap">
-    <h1>Focus stats</h1>
+    <h1>Tomato stats</h1>
     <section id="sign-in-panel" class="card sign-in" aria-labelledby="sign-in-title">
-      <h2 id="sign-in-title">Your sessions and activities</h2>
+      <h2 id="sign-in-title">Your tomatoes and recipes</h2>
       <p>Use the Google account you paired with the CYD.</p>
       <button id="sign-in" class="primary" type="button" disabled>Continue with Google</button>
     </section>
@@ -40,40 +40,40 @@
 
       <div id="history" hidden>
         <div class="summary">
-          <dl class="card metric"><dt>Total focus time</dt><dd id="focus-total"></dd></dl>
-          <dl class="card metric"><dt>Sessions</dt><dd id="session-total"></dd></dl>
-          <dl class="card metric"><dt>Days with focus</dt><dd id="day-total"></dd></dl>
+          <dl class="card metric"><dt>Tomato time</dt><dd id="focus-total"></dd></dl>
+          <dl class="card metric"><dt>Tomatoes picked</dt><dd id="tomato-total"></dd></dl>
+          <dl class="card metric"><dt>Tomato days</dt><dd id="day-total"></dd></dl>
         </div>
         <section class="card" aria-labelledby="daily-heading">
-          <h2 id="daily-heading">Focus by day</h2>
-          <p class="caption">Actual focus time, grouped by session start in your time zone.</p>
+          <h2 id="daily-heading">Tomato time by day</h2>
+          <p class="caption">Time is grouped by when each tomato started in your time zone.</p>
           <div class="daily">
             <div class="axis" aria-hidden="true">
               <span id="axis-max"></span><span id="axis-mid"></span><span>0s</span>
             </div>
             <div id="daily-scroll" class="daily-scroll">
-              <ol id="daily-bars" class="daily-bars" aria-label="Daily focus totals"></ol>
+              <ol id="daily-bars" class="daily-bars" role="list" aria-label="Daily tomato time"></ol>
             </div>
           </div>
           <p id="daily-detail" class="chart-detail" aria-live="polite"></p>
-        </section>
-        <section class="card" aria-labelledby="activity-heading">
-          <h2 id="activity-heading">Time by activity</h2>
-          <ol id="activity-bars" class="activity-bars"></ol>
+          <ul id="daily-legend" class="chart-legend" role="list" aria-label="Recipe colors"></ul>
         </section>
         <section class="card" aria-labelledby="recent-heading">
-          <h2 id="recent-heading">Recent sessions</h2>
-          <div class="table-scroll">
-            <table>
-              <thead><tr><th scope="col">Activity</th><th scope="col">Started</th><th scope="col">Focus time</th><th scope="col">Outcome</th></tr></thead>
-              <tbody id="recent-sessions"></tbody>
-            </table>
+          <div class="section-heading">
+            <h2 id="recent-heading" tabindex="-1">Recent tomatoes</h2>
+            <button id="clear-day" type="button" hidden>Clear day filter</button>
           </div>
+          <p id="session-status" class="caption" hidden>No tomatoes recorded on this day.</p>
+          <ul id="recent-sessions" class="session-list" role="list"></ul>
+        </section>
+        <section class="card" aria-labelledby="activity-heading">
+          <h2 id="activity-heading">Tomato time by recipe</h2>
+          <ol id="activity-bars" class="activity-bars" role="list"></ol>
         </section>
       </div>
 
       <section class="card" aria-labelledby="settings-heading">
-        <h2 id="settings-heading">Last synced activities</h2>
+        <h2 id="settings-heading">Last synced recipes</h2>
         <p id="device-status" class="caption" role="status"></p>
         <div id="devices" class="devices"></div>
       </section>
