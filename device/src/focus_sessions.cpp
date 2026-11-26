@@ -12,7 +12,8 @@
 namespace FocusSessions {
 namespace {
 constexpr char Storage[] = "tomato-session";
-constexpr char PendingKey[] = "pending";
+constexpr size_t SlotCount = 24;
+static_assert(SlotCount <= 100, "Slot keys use two digits");
 constexpr uint32_t Version = 1;
 constexpr uint32_t RetryInterval = 30000;
 
@@ -24,29 +25,50 @@ struct Record {
     char id[33]{}, activityId[33]{}, activityName[41]{};
 };
 
-Record pending;
+enum class SlotState { Empty, InMemory, Pending, Acknowledged };
+struct Slot {
+    Record record;
+    uint32_t lastAttempt = 0;
+    SlotState state = SlotState::Empty;
+};
+
+Slot slots[SlotCount];
 SemaphoreHandle_t mutex;
-std::atomic<Status> queueStatus{Status::Empty};
-bool persisted;
-uint32_t nextAttempt;
+std::atomic<size_t> usedSlots{0};
+uint32_t lastNetworkFailure;
 
 struct QueueGuard {
     QueueGuard() { xSemaphoreTake(mutex, portMAX_DELAY); }
     ~QueueGuard() { xSemaphoreGive(mutex); }
 };
 
-bool persist() {
-    Preferences prefs;
-    return prefs.begin(Storage) &&
-           prefs.putBytes(PendingKey, &pending, sizeof(pending)) == sizeof(pending);
+const char *slotKey(size_t index, char (&key)[10]) {
+    if (index == 0) return "pending"; // The original slot keeps its flash key and record format.
+    snprintf(key, sizeof(key), "pending%02u", static_cast<unsigned>(index % 100));
+    return key;
 }
 
-bool erase() {
+bool persist(size_t index) {
+    char key[10];
+    const Record &record = slots[index].record;
     Preferences prefs;
-    if (!prefs.begin(Storage) || (prefs.isKey(PendingKey) && !prefs.remove(PendingKey))) return false;
-    pending = {};
-    persisted = false;
+    return prefs.begin(Storage) &&
+           prefs.putBytes(slotKey(index, key), &record, sizeof(record)) == sizeof(record);
+}
+
+bool erase(size_t index) {
+    char buffer[10];
+    const char *key = slotKey(index, buffer);
+    Preferences prefs;
+    if (!prefs.begin(Storage) || (prefs.isKey(key) && !prefs.remove(key))) return false;
+    slots[index] = {};
+    --usedSlots;
     return true;
+}
+
+bool stale(const Slot &slot, int32_t epoch) {
+    return epoch >= 0 && (slot.state == SlotState::Pending || slot.state == SlotState::InMemory) &&
+           slot.record.epoch != epoch;
 }
 
 bool valid(const Record &record) {
@@ -86,101 +108,123 @@ bool begin() {
     mutex = xSemaphoreCreateMutex();
     if (!mutex) return false;
     Preferences prefs;
-    if (prefs.begin(Storage) && prefs.isKey(PendingKey)) {
-        if (prefs.getBytesLength(PendingKey) == sizeof(pending) &&
-            prefs.getBytes(PendingKey, &pending, sizeof(pending)) == sizeof(pending) && valid(pending)) {
-            persisted = true;
-            queueStatus = Status::Pending;
-        } else {
-            pending = {};
-            Serial.println("Tomato: could not restore the pending focus session.");
+    if (prefs.begin(Storage)) {
+        for (size_t index = 0; index < SlotCount; ++index) {
+            char buffer[10];
+            const char *key = slotKey(index, buffer);
+            if (!prefs.isKey(key)) continue;
+            auto &slot = slots[index];
+            if (prefs.getBytesLength(key) == sizeof(slot.record) &&
+                prefs.getBytes(key, &slot.record, sizeof(slot.record)) == sizeof(slot.record) &&
+                valid(slot.record)) {
+                slot.state = SlotState::Pending;
+                slot.lastAttempt = millis() - RetryInterval;
+                ++usedSlots;
+            } else {
+                slot = {};
+                Serial.printf("Tomato: could not restore focus session slot %u.\n", unsigned(index));
+            }
         }
     }
-    nextAttempt = millis();
+    lastNetworkFailure = millis() - RetryInterval;
     return true;
 }
 
-Status status() { return queueStatus.load(); }
-bool canStart(Status queue) { return queue == Status::Empty || queue == Status::Uploaded; }
+bool full() { return usedSlots.load() >= SlotCount; }
+
+bool hasStale() {
+    QueueGuard guard;
+    const int32_t epoch = devicePairingEpoch();
+    for (const auto &slot : slots) {
+        if (stale(slot, epoch)) return true;
+    }
+    return false;
+}
 
 void save(const Activities::Activity &activity, time_t startedAt, uint32_t actualSeconds, int32_t epoch) {
     QueueGuard guard;
-    if (!canStart(status())) return;
+    size_t index = 0;
+    while (index < SlotCount && slots[index].state != SlotState::Empty) ++index;
+    if (index == SlotCount) {
+        Serial.println("Tomato: no space for another focus session.");
+        return;
+    }
+
+    auto &slot = slots[index];
+    auto &record = slot.record;
     uint8_t entropy[16];
     esp_fill_random(entropy, sizeof(entropy));
-    tomato::hex(entropy, pending.id);
-    strlcpy(pending.activityId, activity.id.c_str(), sizeof(pending.activityId));
-    strlcpy(pending.activityName, activity.name.c_str(), sizeof(pending.activityName));
-    pending.startedAt = startedAt;
-    pending.planned = activity.tomatoTime;
-    pending.actual = actualSeconds;
-    pending.epoch = epoch;
-    persisted = persist();
-    queueStatus = persisted ? Status::Pending : Status::MemoryOnly;
-    nextAttempt = persisted ? millis() : millis() + RetryInterval;
+    tomato::hex(entropy, record.id);
+    strlcpy(record.activityId, activity.id.c_str(), sizeof(record.activityId));
+    strlcpy(record.activityName, activity.name.c_str(), sizeof(record.activityName));
+    record.startedAt = startedAt;
+    record.planned = activity.tomatoTime;
+    record.actual = actualSeconds;
+    record.epoch = epoch;
+    const bool persisted = persist(index);
+    slot.state = persisted ? SlotState::Pending : SlotState::InMemory;
+    slot.lastAttempt = persisted ? millis() - RetryInterval : millis();
+    ++usedSlots;
     Serial.println(persisted ? "Tomato: focus session saved to flash." :
                               "Tomato: focus session is still in memory. Flash save failed.");
 }
 
 void service(bool networkReady) {
-    if (canStart(status())) return;
+    if (usedSlots.load() == 0) return;
+    const int32_t epoch = devicePairingEpoch();
+    size_t candidate = SlotCount;
     Record attempt;
     {
         QueueGuard guard;
-        if (canStart(status())) return;
-        const bool due = static_cast<int32_t>(millis() - nextAttempt) >= 0;
-        if (status() == Status::Acknowledged) {
-            if (due) {
-                if (erase()) queueStatus = Status::Uploaded;
-                else nextAttempt = millis() + RetryInterval;
+        const uint32_t now = millis();
+        const bool canUpload = networkReady && deviceLinked() && epoch >= 0 &&
+                               now - lastNetworkFailure >= RetryInterval;
+        for (size_t index = 0; index < SlotCount; ++index) {
+            auto &slot = slots[index];
+            if (slot.state == SlotState::Empty || now - slot.lastAttempt < RetryInterval) continue;
+            if (slot.state == SlotState::Acknowledged) {
+                if (!erase(index)) slot.lastAttempt = millis();
+                continue;
             }
-            return;
-        }
-        const int32_t epoch = devicePairingEpoch();
-        if (epoch >= 0 && epoch != pending.epoch) {
-            queueStatus = Status::Stale;
-            return;
-        }
-        if (!due) return;
-        if (!persisted) {
-            persisted = persist();
-            if (!persisted) {
-                nextAttempt = millis() + RetryInterval;
-                return;
+            if (slot.state == SlotState::InMemory) {
+                if (!persist(index)) {
+                    slot.lastAttempt = millis();
+                    continue;
+                }
+                slot.state = SlotState::Pending;
             }
-            queueStatus = Status::Pending;
+            if (canUpload && slot.record.epoch == epoch &&
+                (candidate == SlotCount || slot.record.startedAt < attempt.startedAt)) {
+                candidate = index;
+                attempt = slot.record;
+            }
         }
-        if (status() == Status::Stale || !networkReady || !deviceLinked() || epoch < 0) return;
-        attempt = pending;
-        queueStatus = Status::Uploading;
     }
+    if (candidate == SlotCount) return;
 
     const int result = upload(attempt);
     Serial.printf("Tomato Wi-Fi worker: minimum free stack=%u bytes\n",
                   unsigned(uxTaskGetStackHighWaterMark(nullptr)));
     QueueGuard guard;
-    nextAttempt = millis() + RetryInterval;
+    auto &slot = slots[candidate];
+    if (strcmp(slot.record.id, attempt.id) != 0) return;
+    slot.lastAttempt = millis();
     if (result == 204) {
         Serial.println("Tomato: focus session saved to Firestore.");
-        queueStatus = erase() ? Status::Uploaded : Status::Acknowledged;
+        if (!erase(candidate)) slot.state = SlotState::Acknowledged;
     } else {
+        if (result <= 0 || result == 429 || result >= 500) lastNetworkFailure = slot.lastAttempt;
         Serial.printf("Tomato: focus session still pending (%d).\n", result);
-        queueStatus = Status::Failed;
     }
-}
-
-void retryNow() {
-    QueueGuard guard;
-    nextAttempt = millis();
 }
 
 void discardStale() {
     QueueGuard guard;
     const int32_t epoch = devicePairingEpoch();
-    if (status() != Status::Stale || epoch < 0 || epoch == pending.epoch) return;
-    if (!persisted || erase()) {
-        pending = {};
-        queueStatus = Status::Empty;
+    for (size_t index = 0; index < SlotCount; ++index) {
+        if (stale(slots[index], epoch) && !erase(index)) {
+            Serial.printf("Tomato: could not discard focus session slot %u.\n", unsigned(index));
+        }
     }
 }
 }

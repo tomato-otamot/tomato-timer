@@ -32,7 +32,6 @@ static const char *failure;
 static tomato::FocusTimer focusTimer;
 static time_t focusStartedAt;
 static int32_t focusEpoch;
-using QueueStatus = FocusSessions::Status;
 
 static constexpr uint16_t TimerBackground = 0x10a3;
 static constexpr uint16_t TimerInk = TFT_WHITE;
@@ -224,43 +223,10 @@ static void saveFinishedFocus(tomato::FocusTimer::State before) {
     }
 }
 
-static void drawPendingSession(QueueStatus session) {
-    const char *title = "Session ready to upload";
-    const char *message = "Connect to Wi-Fi to sync.";
-    switch (session) {
-    case QueueStatus::Uploading:
-        title = "Uploading session";
-        message = "Waiting for Firestore.";
-        break;
-    case QueueStatus::Failed:
-        title = "Session still pending";
-        message = "The board will retry automatically.";
-        break;
-    case QueueStatus::MemoryOnly:
-        title = "Flash save failed";
-        message = "Keep the board on. Retry saving.";
-        break;
-    case QueueStatus::Acknowledged:
-        title = "Session uploaded";
-        message = "Finishing the local save.";
-        break;
-    case QueueStatus::Stale:
-        title = "Session from a previous pairing";
-        message = "This account cannot receive it.";
-        break;
-    default:
-        break;
-    }
-    tft.drawCentreString(title, 120, 95, 2);
-    tft.drawCentreString(message, 120, 150, 2);
-    if (session == QueueStatus::Stale) drawSetupButton("Discard pending session", 8, 224, TimerControl, TimerInk);
-    else if (session != QueueStatus::Uploading) drawSetupButton("Retry now", 8, 224, TimerControl, TimerInk);
-}
-
 static void drawDiscardSession() {
     tft.fillScreen(TimerBackground);
     tft.setTextColor(TimerInk, TimerBackground);
-    tft.drawCentreString("Discard the pending session?", 120, 84, 2);
+    tft.drawCentreString("Discard old pairing sessions?", 120, 84, 2);
     tft.drawCentreString("This removes it from the CYD.", 120, 132, 2);
     drawSetupButton("Keep", 8, 108, TimerControl, TimerInk);
     drawSetupButton("Discard", 124, 108, TimerControl, TimerInk);
@@ -306,7 +272,7 @@ static void drawCycleProgress() {
     }
 }
 
-static void drawTimerFrame(bool justPaired, QueueStatus queue, bool timeAndLinkReady) {
+static void drawTimerFrame(bool justPaired, bool storageFull, bool hasStale, bool timeAndLinkReady) {
     using State = tomato::FocusTimer::State;
     const auto state = focusTimer.state();
     tft.fillScreen(TimerBackground);
@@ -321,10 +287,6 @@ static void drawTimerFrame(bool justPaired, QueueStatus queue, bool timeAndLinkR
     tft.setTextColor(TimerInk, TimerControl);
     tft.drawCentreString("Settings", 191, 14, 2);
     tft.setTextColor(TimerInk, TimerBackground);
-    if (!focusTimer.active() && !FocusSessions::canStart(queue)) {
-        drawPendingSession(queue);
-        return;
-    }
     const String &name = focusTimer.activity().name;
     if (name.isEmpty()) {
         tft.drawCentreString("No activities", TimerX, 146, 2);
@@ -333,13 +295,9 @@ static void drawTimerFrame(bool justPaired, QueueStatus queue, bool timeAndLinkR
         drawCycleProgress();
     }
     const char *message = "";
-    if (focusTimer.onBreak()) {
-        if (queue == QueueStatus::Uploaded || queue == QueueStatus::Acknowledged) message = "Focus synced";
-        else if (queue == QueueStatus::MemoryOnly) message = "Could not save to flash";
-        else message = "Focus saved. Sync pending.";
-    } else if (state != State::Focus) {
-        if (state == State::BreakComplete) message = "Break complete";
-        else if (queue == QueueStatus::Uploaded) message = "Session saved";
+    if (!focusTimer.active()) {
+        if (storageFull) message = "Session storage full";
+        else if (state == State::BreakComplete) message = "Break complete";
         else if (name.isEmpty()) message = "Add one in Settings";
         else if (!timeAndLinkReady) message = "Waiting for internet time and link";
         else if (justPaired) message = "Device paired";
@@ -347,9 +305,14 @@ static void drawTimerFrame(bool justPaired, QueueStatus queue, bool timeAndLinkR
     tft.drawCentreString(message, TimerX, 245, 2);
     if (focusTimer.onBreak()) {
         drawSetupButton("Skip break", 8, 224, TimerControl, TimerInk);
-    } else if (!focusTimer.active() && !name.isEmpty()) {
-        drawActivityArrow(false);
-        drawActivityArrow(true);
+    } else if (!focusTimer.active()) {
+        if (!name.isEmpty()) {
+            drawActivityArrow(false);
+            drawActivityArrow(true);
+        }
+        if (storageFull && hasStale) {
+            drawSetupButton("Discard old sessions", 8, 224, TimerControl, TimerInk);
+        }
     }
 }
 
@@ -435,8 +398,7 @@ void loop() {
     static uint32_t shownSeconds = UINT32_MAX;
     static uint32_t activityGeneration = Activities::generation();
     static IPAddress shownAddress;
-    static QueueStatus shownQueue = QueueStatus::Empty;
-    static bool shownCanRecord;
+    static bool shownStorageFull, shownHasStale, shownCanRecord;
     if (!ready) {
         delay(10);
         return;
@@ -476,16 +438,18 @@ void loop() {
         saveFinishedFocus(before);
         dirty = true;
     }
-    const auto queue = FocusSessions::status();
+    const bool storageFull = FocusSessions::full();
+    const bool hasStale = storageFull && FocusSessions::hasStale();
     const auto wallTime = time(nullptr);
     const int32_t epoch = devicePairingEpoch();
     const bool timeAndLinkReady = readyToRecord(wallTime, epoch);
-    if (shownQueue != queue || shownCanRecord != timeAndLinkReady) {
-        shownQueue = queue;
+    if (shownStorageFull != storageFull || shownHasStale != hasStale || shownCanRecord != timeAndLinkReady) {
+        shownStorageFull = storageFull;
+        shownHasStale = hasStale;
         shownCanRecord = timeAndLinkReady;
         dirty = true;
     }
-    if (view == View::DiscardSession && queue != QueueStatus::Stale) {
+    if (view == View::DiscardSession && !hasStale) {
         view = View::Home;
         dirty = true;
     }
@@ -500,8 +464,8 @@ void loop() {
     case View::Home:
         if (linked) {
             const auto seconds = focusTimer.remaining(now);
-            if (dirty) drawTimerFrame(justPaired, queue, timeAndLinkReady);
-            if ((focusTimer.active() || FocusSessions::canStart(queue)) && (dirty || seconds != shownSeconds)) {
+            if (dirty) drawTimerFrame(justPaired, storageFull, hasStale, timeAndLinkReady);
+            if (dirty || seconds != shownSeconds) {
                 drawCountdown(seconds, shownSeconds, dirty);
                 shownSeconds = seconds;
             }
@@ -554,7 +518,7 @@ void loop() {
             view = View::Settings;
             dirty = true;
         } else if (view == View::Home && linked && !focusTimer.active() &&
-                   FocusSessions::canStart(queue) && !focusTimer.activity().name.isEmpty() &&
+                   !focusTimer.activity().name.isEmpty() &&
                    abs(y - RingY) < ArrowTouchHalfHeight &&
                    (x < ArrowTouchWidth || x >= 2 * TimerX - ArrowTouchWidth)) {
             focusTimer.setActivity(Activities::selectAdjacent(x > TimerX));
@@ -563,7 +527,7 @@ void loop() {
         } else if (view == View::Home && linked && insideRing && !focusTimer.onBreak()) {
             const auto state = focusTimer.state();
             const bool running = state == tomato::FocusTimer::State::Focus;
-            const bool canStart = FocusSessions::canStart(queue) && timeAndLinkReady &&
+            const bool canStart = !storageFull && timeAndLinkReady &&
                                   focusTimer.activity().tomatoTime > 0;
             if (running || canStart) {
                 if (!running) {
@@ -592,9 +556,8 @@ void loop() {
                 } else if (focusTimer.onBreak()) {
                     focusTimer.startOrStop(now);
                     justPaired = false;
-                } else if (!focusTimer.active() && !FocusSessions::canStart(queue)) {
-                    if (queue == QueueStatus::Stale) view = View::DiscardSession;
-                    else if (queue != QueueStatus::Uploading) FocusSessions::retryNow();
+                } else if (!focusTimer.active() && hasStale) {
+                    view = View::DiscardSession;
                 }
                 break;
             case View::DiscardSession:

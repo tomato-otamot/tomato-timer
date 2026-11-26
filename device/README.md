@@ -127,16 +127,17 @@ uploading the firmware so the backend and Stats page use the new format.
 ## Save and sync focus sessions
 
 Start a session once the CYD has verified its link and synced its clock.
-You can lose Wi-Fi after that and still complete a session. Finishing the
-countdown or tapping inside the ring to finish early saves one pending record in flash.
-The CYD retries automatically when online and offers **Retry now**. A
-pending session survives a reboot. It clears when the backend acknowledges
-the upload, and retries keep the same session ID.
+You can lose Wi-Fi after that and keep using the timer. Finishing a session
+saves a record to flash, and the CYD uploads it in the background when online.
+Up to 24 sessions can wait for upload, including across reboots. Retrying
+uses the same session ID, and the CYD clears each record when the backend
+acknowledges it. If the queue fills up, the timer shows **Session storage full**
+and waits for a slot to free up before starting another focus session.
 
 The backend checks the current pairing before writing to
 `users/{ownerUid}/sessions/{sessionId}`, the history already used by the
-Stats page. If the board has been re-paired, a pending session from the
-previous pairing stays on the CYD until you choose to discard it.
+Stats page. Sessions from a previous pairing stay on the CYD. If they contribute
+to a full queue, **Discard old sessions** lets you remove them from the board.
 Deploy the updated `pairingSessions` Function for this upload route.
 
 To test it, let the paired CYD sync its clock, take it offline, complete a
