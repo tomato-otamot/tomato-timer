@@ -33,12 +33,12 @@ static tomato::FocusTimer focusTimer;
 static time_t focusStartedAt;
 static int32_t focusEpoch;
 
-static constexpr uint16_t TimerBackground = 0x10a3;
-static constexpr uint16_t TimerInk = TFT_WHITE;
+static constexpr uint16_t ScreenBackground = 0x10a3;
+static constexpr uint16_t ScreenInk = TFT_WHITE;
 static constexpr uint16_t FocusRed = 0xfb8c;
 static constexpr uint16_t BreakTeal = 0x5eb8;
 static constexpr uint16_t TimerTrack = 0x31c8;
-static constexpr uint16_t TimerControl = 0x2986;
+static constexpr uint16_t ControlBackground = 0x2986;
 static constexpr uint16_t ProgressGrey = 0x6b6d;
 static constexpr int ScreenWidth = 320;
 static constexpr int ScreenHeight = 240;
@@ -50,6 +50,7 @@ static constexpr int BreakLabelY = RingY - RingRadius - 19;
 static constexpr int DigitsY = RingY - 21;
 static constexpr int ProgressY = RingY + 17;
 static constexpr int QrTextX = 172;
+static constexpr int HeaderHeight = 42;
 
 struct ScreenRect {
     int x, y, width, height;
@@ -69,6 +70,9 @@ static constexpr ScreenRect FooterRight{216, Footer.y, 96, Footer.height};
 static constexpr ScreenRect FooterKeep{8, Footer.y, 148, Footer.height};
 static constexpr ScreenRect FooterDiscard{164, Footer.y, 148, Footer.height};
 static constexpr ScreenRect SettingsButton{268, 4, 44, 32};
+static constexpr ScreenRect SettingsBack{236, 0, 84, HeaderHeight};
+static constexpr ScreenRect SettingsWifi{172, 128, 140, 48};
+static constexpr ScreenRect SettingsApp{172, 176, 140, 48};
 static constexpr ScreenRect PreviousArrow{34, RingY - 24, 44, 48};
 static constexpr ScreenRect NextArrow{242, RingY - 24, 44, 48};
 
@@ -87,6 +91,7 @@ static void drawCode(esp_qrcode_handle_t qr) {
     const int inset = (BoxSize - modules * scale) / 2;
     const int left = 8 + inset;
     const int top = 43 + inset;
+    tft.fillRect(8, 43, BoxSize, BoxSize, TFT_WHITE);
     for (int y = 0; y < modules; ++y) {
         for (int x = 0; x < modules; ++x) {
             if (esp_qrcode_get_module(qr, x, y)) {
@@ -96,42 +101,50 @@ static void drawCode(esp_qrcode_handle_t qr) {
     }
 }
 
-static void drawSetupButton(const char *label, const ScreenRect &rect = Footer,
-                            uint16_t background = TFT_NAVY, uint16_t foreground = TFT_WHITE) {
-    tft.fillRoundRect(rect.x, rect.y, rect.width, rect.height, 6, background);
-    tft.setTextColor(foreground, background);
+static bool drawQr(const char *value) {
+    esp_qrcode_config_t config = ESP_QRCODE_CONFIG_DEFAULT();
+    config.display_func = drawCode;
+    return esp_qrcode_generate(&config, value) == ESP_OK;
+}
+
+static void drawButton(const char *label, const ScreenRect &rect = Footer,
+                       uint16_t border = ControlBackground) {
+    tft.fillRoundRect(rect.x, rect.y, rect.width, rect.height, 6, ControlBackground);
+    if (border != ControlBackground) tft.drawRoundRect(rect.x, rect.y, rect.width, rect.height, 6, border);
+    tft.setTextColor(ScreenInk, ControlBackground);
     tft.drawCentreString(label, rect.centerX(), rect.centerY() - 8, 2);
 }
 
+static void drawScreenTitle(const char *title, bool headerBar = false) {
+    tft.fillScreen(ScreenBackground);
+    const uint16_t titleBackground = headerBar ? ControlBackground : ScreenBackground;
+    if (headerBar) tft.fillRect(0, 0, ScreenWidth, HeaderHeight, titleBackground);
+    tft.setTextColor(ScreenInk, titleBackground);
+    tft.setTextSize(2);
+    tft.drawString(title, 12, 8, 2);
+    tft.setTextSize(1);
+}
+
 static void drawSetup() {
-    tft.fillScreen(TFT_WHITE);
-    tft.setTextColor(TFT_BLACK, TFT_WHITE);
-    tft.drawString("Tomato setup", 8, 2, 2);
-    tft.drawString(pairing.name, 8, 22, 2);
-    tft.drawString("Tap Wi-Fi setup to join a network.", 8, 78, 2);
-    tft.drawString("Pair device for browser sign-in.", 8, 108, 2);
-    drawSetupButton("Wi-Fi setup", FooterLeft);
-    drawSetupButton("Pair device", FooterMiddle);
-    drawSetupButton("App setup", FooterRight);
+    drawScreenTitle("Tomato setup");
+    tft.drawString("Connect to Wi-Fi, then pair this Tomato.", 12, 80, 2);
+    drawButton("Wi-Fi setup", FooterLeft, BreakTeal);
+    drawButton("Pair device", FooterMiddle, FocusRed);
+    drawButton("App setup", FooterRight);
 }
 
 static void drawAppQrStatus(bool verified) {
-    tft.fillRect(QrTextX, 91, ScreenWidth - QrTextX, 52, TFT_WHITE);
-    tft.setTextColor(TFT_BLACK, TFT_WHITE);
+    tft.fillRect(QrTextX, 91, ScreenWidth - QrTextX, 52, ScreenBackground);
+    tft.setTextColor(ScreenInk, ScreenBackground);
     tft.drawString(verified ? "Secure connection" : "Scan the QR code", QrTextX, 96, 2);
     tft.drawString(verified ? "verified." : "in the Tomato app.", QrTextX, 120, 2);
 }
 
 static void drawAppSetup(AppSetup app, bool verified) {
-    tft.fillScreen(TFT_WHITE);
-    tft.setTextColor(TFT_BLACK, TFT_WHITE);
-    tft.drawString("Setup with Tomato app", 8, 2, 2);
-    tft.drawString(pairing.name, 8, 22, 2);
+    drawScreenTitle("Setup with Tomato app");
     const char *label = nullptr;
     if (app == AppSetup::Open) {
-        esp_qrcode_config_t cfg = ESP_QRCODE_CONFIG_DEFAULT();
-        cfg.display_func = drawCode;
-        if (esp_qrcode_generate(&cfg, pairing.qr) == ESP_OK) {
+        if (drawQr(pairing.qr)) {
             drawAppQrStatus(verified);
         } else {
             tft.drawString("Could not generate the setup QR", 8, 89, 2);
@@ -142,7 +155,7 @@ static void drawAppSetup(AppSetup app, bool verified) {
         else label = "Bluetooth setup unavailable.";
         tft.drawString(label, 8, 89, 2);
     }
-    if (app == AppSetup::Open || app == AppSetup::Failed) drawSetupButton("Back");
+    if (app == AppSetup::Open || app == AppSetup::Failed) drawButton("Back");
 }
 
 static bool startDiscovery() {
@@ -179,35 +192,33 @@ static bool startDiscovery() {
 }
 
 static void drawHotspot(Hotspot status) {
-    tft.fillScreen(TFT_WHITE);
-    tft.setTextColor(TFT_BLACK, TFT_WHITE);
-    tft.drawString("Wi-Fi setup", 8, 12, 2);
+    drawScreenTitle("Wi-Fi setup");
     if (status == Hotspot::Failed) {
         tft.drawString("Could not open hotspot.", 8, 66, 2);
-        drawSetupButton("Back");
+        drawButton("Back");
         return;
     }
     if (status == Hotspot::Starting || status == Hotspot::Closing) {
         tft.drawString(status == Hotspot::Starting ? "Opening hotspot..." : "Closing hotspot...", 8, 66, 2);
         return;
     }
-    tft.drawString("Join this hotspot", 8, 49, 2);
-    tft.drawString(hotspotName, 8, 72, 2);
-    tft.drawString("Hotspot password", 8, 108, 2);
-    tft.drawString(hotspotPassword, 8, 131, 2);
-    tft.drawString("Then open http://192.168.4.1", 8, 169, 2);
-    drawSetupButton("Close hotspot");
+    tft.fillRoundRect(8, 58, 160, 66, 8, ControlBackground);
+    tft.fillRoundRect(176, 58, 136, 66, 8, ControlBackground);
+    tft.setTextColor(ScreenInk, ControlBackground);
+    tft.drawString("Join this hotspot", 16, 68, 2);
+    tft.drawString(hotspotName, 16, 94, 2);
+    tft.drawString("Hotspot password", 184, 68, 2);
+    tft.drawString(hotspotPassword, 184, 94, 2);
+    tft.setTextColor(ScreenInk, ScreenBackground);
+    tft.drawString("Open http://192.168.4.1 in your browser.", 12, 148, 2);
+    drawButton("Close hotspot");
 }
 
 static void drawBrowserPairing(BrowserPairing status, const char *url) {
-    tft.fillScreen(TFT_WHITE);
-    tft.setTextColor(TFT_BLACK, TFT_WHITE);
-    tft.drawString("Pair device with Google", 8, 12, 2);
+    drawScreenTitle("Pair with Google");
     switch (status) {
     case BrowserPairing::CodeReady: {
-        esp_qrcode_config_t cfg = ESP_QRCODE_CONFIG_DEFAULT();
-        cfg.display_func = drawCode;
-        if (esp_qrcode_generate(&cfg, url) == ESP_OK) {
+        if (drawQr(url)) {
             tft.drawString("Scan with your", QrTextX, 88, 2);
             tft.drawString("phone camera.", QrTextX, 112, 2);
             tft.drawString("Sign in with Google.", QrTextX, 144, 2);
@@ -251,7 +262,7 @@ static void drawBrowserPairing(BrowserPairing status, const char *url) {
         tft.drawString("Opening one-time pairing...", 8, 86, 2);
         break;
     }
-    drawSetupButton("Back");
+    drawButton("Back");
 }
 
 static bool readyToRecord(time_t now, int32_t epoch) {
@@ -266,12 +277,12 @@ static void saveFinishedFocus(tomato::FocusTimer::State before) {
 }
 
 static void drawDiscardSession() {
-    tft.fillScreen(TimerBackground);
-    tft.setTextColor(TimerInk, TimerBackground);
+    tft.fillScreen(ScreenBackground);
+    tft.setTextColor(ScreenInk, ScreenBackground);
     tft.drawCentreString("Discard old pairing sessions?", TimerX, 78, 2);
     tft.drawCentreString("This removes them from the CYD.", TimerX, 108, 2);
-    drawSetupButton("Keep", FooterKeep, TimerControl, TimerInk);
-    drawSetupButton("Discard", FooterDiscard, TimerControl, TimerInk);
+    drawButton("Keep", FooterKeep);
+    drawButton("Discard", FooterDiscard, FocusRed);
 }
 
 static void drawActivityName(String name, const ScreenRect &rect) {
@@ -295,10 +306,10 @@ static void drawSettingsButton() {
     constexpr int toothOffsets[][2] = {{0, 9}, {6, 6}, {9, 0}, {6, -6}};
     for (const auto &offset : toothOffsets) {
         const int dx = offset[0], dy = offset[1];
-        tft.drawWideLine(x - dx, y - dy, x + dx, y + dy, 4, TimerInk, TimerBackground);
+        tft.drawWideLine(x - dx, y - dy, x + dx, y + dy, 4, ScreenInk, ScreenBackground);
     }
-    tft.fillCircle(x, y, 7, TimerInk);
-    tft.fillSmoothCircle(x, y, 3, TimerBackground, TimerInk);
+    tft.fillCircle(x, y, 7, ScreenInk);
+    tft.fillSmoothCircle(x, y, 3, ScreenBackground, ScreenInk);
 }
 
 static void drawActivityArrow(bool forward) {
@@ -306,8 +317,8 @@ static void drawActivityArrow(bool forward) {
     const int x = rect.centerX();
     const int tip = x + (forward ? 7 : -7);
     const int tail = x + (forward ? -7 : 7);
-    tft.drawWideLine(tail, RingY - 12, tip, RingY, 4, TimerInk, TimerBackground);
-    tft.drawWideLine(tip, RingY, tail, RingY + 12, 4, TimerInk, TimerBackground);
+    tft.drawWideLine(tail, RingY - 12, tip, RingY, 4, ScreenInk, ScreenBackground);
+    tft.drawWideLine(tip, RingY, tail, RingY + 12, 4, ScreenInk, ScreenBackground);
 }
 
 static void drawCycleProgress() {
@@ -329,8 +340,8 @@ static void drawCycleProgress() {
 static void drawTimerFrame(bool justPaired, bool storageFull, bool hasStale, bool timeAndLinkReady) {
     using State = tomato::FocusTimer::State;
     const auto state = focusTimer.state();
-    tft.fillScreen(TimerBackground);
-    tft.setTextColor(TimerInk, TimerBackground);
+    tft.fillScreen(ScreenBackground);
+    tft.setTextColor(ScreenInk, ScreenBackground);
     drawSettingsButton();
     const bool canDiscard = !focusTimer.active() && storageFull && hasStale;
     const String &name = focusTimer.activity().name;
@@ -356,20 +367,20 @@ static void drawTimerFrame(bool justPaired, bool storageFull, bool hasStale, boo
     }
     tft.drawString(message, 12, 12, 2);
     if (focusTimer.onBreak()) {
-        drawSetupButton("Skip break", Footer, TimerControl, TimerInk);
+        drawButton("Skip break");
     } else if (!focusTimer.active()) {
         if (!name.isEmpty()) {
             drawActivityArrow(false);
             drawActivityArrow(true);
         }
         if (canDiscard) {
-            drawSetupButton("Discard old sessions", FooterDiscard, TimerControl, TimerInk);
+            drawButton("Discard old sessions", FooterDiscard, FocusRed);
         }
     }
 }
 
 static void drawRingArc(uint32_t start, uint32_t end, uint16_t color) {
-    tft.drawArc(TimerX, RingY, RingRadius, RingInnerRadius, start, end, color, TimerBackground);
+    tft.drawArc(TimerX, RingY, RingRadius, RingInnerRadius, start, end, color, ScreenBackground);
 }
 
 static void drawCountdown(uint32_t seconds, uint32_t previousSeconds, bool redraw) {
@@ -395,29 +406,41 @@ static void drawCountdown(uint32_t seconds, uint32_t previousSeconds, bool redra
 
     const bool wideTime = seconds >= 100 * 60;
     if (!redraw && wideTime != (previousSeconds >= 100 * 60)) {
-        tft.fillRect(TimerX - 60, DigitsY, 120, 32, TimerBackground);
+        tft.fillRect(TimerX - 60, DigitsY, 120, 32, ScreenBackground);
     }
     char time[12];
     snprintf(time, sizeof(time), "%02lu:%02lu", static_cast<unsigned long>(seconds / 60),
              static_cast<unsigned long>(seconds % 60));
-    tft.setTextColor(TimerInk, TimerBackground);
+    tft.setTextColor(ScreenInk, ScreenBackground);
     tft.setTextSize(wideTime ? 2 : 3);
     tft.drawCentreString(time, TimerX, DigitsY + (wideTime ? 4 : 0), 1);
     tft.setTextSize(1);
     tft.endWrite();
 }
 
+static void drawSettingsMenuItem(const char *label, const ScreenRect &item) {
+    const int textY = item.centerY() - 8;
+    tft.drawFastHLine(item.x, item.y, item.width, TimerTrack);
+    tft.drawString(label, item.x + 4, textY, 2);
+    tft.drawRightString(">", item.x + item.width - 4, textY, 2);
+}
+
 static void drawSettings(const IPAddress &address) {
-    tft.fillScreen(TFT_WHITE);
-    tft.setTextColor(TFT_BLACK, TFT_WHITE);
-    tft.drawString("Settings", 8, 12, 2);
-    tft.drawString(pairing.name, 8, 49, 2);
-    tft.drawString("Edit recipes", 8, 105, 2);
-    tft.drawString(address == IPAddress() ? "Connect to Wi-Fi first" :
-                   "http://" + address.toString(), 8, 129, 2);
-    drawSetupButton("Wi-Fi setup", FooterLeft);
-    drawSetupButton("Back", FooterMiddle);
-    drawSetupButton("App setup", FooterRight);
+    drawScreenTitle("Settings", true);
+    tft.drawCentreString("Back", SettingsBack.centerX(), SettingsBack.centerY() - 8, 2);
+    tft.setTextColor(ScreenInk, ScreenBackground);
+    if (address == IPAddress()) {
+        tft.drawString("Connect to Wi-Fi to edit recipes.", 12, 68, 2);
+    } else {
+        const String ip = address.toString();
+        const String url = "http://" + ip;
+        const bool qrDrawn = drawQr(url.c_str());
+        tft.drawString(qrDrawn ? "Scan to edit recipes" : "Edit recipes", QrTextX, 52, 2);
+        tft.drawString("IP address", QrTextX, 80, 2);
+        tft.drawString(ip, QrTextX, 100, 2);
+    }
+    drawSettingsMenuItem("Go to Wi-Fi setup", SettingsWifi);
+    drawSettingsMenuItem("Go to app setup", SettingsApp);
 }
 
 void setup() {
@@ -431,10 +454,9 @@ void setup() {
     touch.setRotation(0);  // Keep the raw axes that the touch calibration was measured in.
     ready = startDiscovery();
     if (!ready) {
-        tft.fillScreen(TFT_NAVY);
-        tft.setTextColor(TFT_WHITE, TFT_NAVY);
-        tft.drawString("Setup unavailable. Restart.", 8, 24, 2);
-        tft.drawString(failure, 8, 50, 2);
+        drawScreenTitle("Setup unavailable");
+        tft.drawString(failure, 12, 63, 2);
+        tft.drawString("Restart the CYD to try again.", 12, 89, 2);
         Serial.println(failure);
     }
 }
@@ -565,7 +587,18 @@ void loop() {
         const int y = constrain(map(point.x, 395, 3895, 0, ScreenHeight - 1), 0, ScreenHeight - 1);
         const int dx = x - TimerX, dy = y - RingY;
         const bool insideRing = dx * dx + dy * dy <= RingInnerRadius * RingInnerRadius;
-        if (view == View::Home && linked && SettingsButton.contains(x, y)) {
+        if (view == View::Settings) {
+            if (SettingsBack.contains(x, y)) {
+                view = View::Home;
+            } else if (SettingsWifi.contains(x, y)) {
+                setSetupHotspot(true);
+                view = View::Hotspot;
+            } else if (SettingsApp.contains(x, y)) {
+                openAppSetup();
+                view = View::App;
+            }
+            dirty = view != View::Settings;
+        } else if (view == View::Home && linked && SettingsButton.contains(x, y)) {
             view = View::Settings;
             dirty = true;
         } else if (view == View::Home && linked && !focusTimer.active() &&
@@ -619,15 +652,6 @@ void loop() {
                 }
                 break;
             case View::Settings:
-                if (FooterLeft.contains(x, y)) {
-                    setSetupHotspot(true);
-                    view = View::Hotspot;
-                } else if (FooterMiddle.contains(x, y)) {
-                    view = View::Home;
-                } else if (FooterRight.contains(x, y)) {
-                    openAppSetup();
-                    view = View::App;
-                }
                 break;
             case View::Hotspot:
                 if (hotspot == Hotspot::Failed) view = linked ? View::Settings : View::Home;

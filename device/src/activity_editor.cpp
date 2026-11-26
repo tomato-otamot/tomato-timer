@@ -44,6 +44,10 @@ class ActivityWebServer : public WebServer {
 
 std::unique_ptr<ActivityWebServer> listener;
 IPAddress listeningAddress;
+bool sameOrigin() {
+  const String origin = listener->header("Origin");
+  return origin.isEmpty() || origin == "http://" + WiFi.localIP().toString();
+}
 
 void sendJson(int status, JsonDocument &body) {
   String serialized;
@@ -122,9 +126,7 @@ class SaveActivityRequest : public RequestHandler {
 
   void raw(WebServer &, const String &, HTTPRaw &raw) override {
     if (raw.status != RAW_START) return;
-    const String origin = listener->header("Origin");
-    const bool sameOrigin = origin.isEmpty() || origin == "http://" + WiFi.localIP().toString();
-    acceptsBody = sameOrigin && listener->header("Content-Type") == "application/json";
+    acceptsBody = sameOrigin() && listener->header("Content-Type") == "application/json";
     bytes = listener->readActivityBody(body, sizeof(body), acceptsBody && deviceLinked());
   }
 
@@ -134,8 +136,7 @@ class SaveActivityRequest : public RequestHandler {
     acceptsBody = false;
     bytes = 0;
     if (!allowLocalEditor()) return true;
-    const String origin = listener->header("Origin");
-    if (!origin.isEmpty() && origin != "http://" + WiFi.localIP().toString()) {
+    if (!sameOrigin()) {
       sendError(403, "ORIGIN_NOT_ALLOWED", "Open the recipe editor using the address on the CYD screen.");
     } else if (!received) {
       sendError(415, "JSON_REQUIRED", "Send the recipe list as JSON.");
