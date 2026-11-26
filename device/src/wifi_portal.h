@@ -1,5 +1,5 @@
 #pragma once
 
-bool openWifiPortal(const char *name, const char *password);
+bool openWifiPortal(const char *name);
 void closeWifiPortal();
 bool pollWifiPortal();
