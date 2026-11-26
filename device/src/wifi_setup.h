@@ -2,7 +2,7 @@
 #include "wifi_packet.h"
 enum class Hotspot { Off, Starting, Open, Closing, Failed };
 
-bool startWifiWorker(const char *hotspotName, const char *hotspotPassword);
+bool startWifiWorker(const char *hotspotName);
 void setSetupHotspot(bool open);
 Hotspot setupHotspot();
 // Static, non-secret status codes. All I/O happens off the BLE callback.

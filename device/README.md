@@ -35,8 +35,8 @@ and [Wi-Fi guide](../mobile/docs/stage-05-wifi.md) for the app flow.
 ## Set up Wi-Fi from the touchscreen
 
 1. Tap **Wi-Fi setup** on the Tomato screen.
-2. Join the temporary `Tomato-Setup-…` hotspot using the password on the
-   touchscreen. Open `http://192.168.4.1` in a browser.
+2. Join the open temporary `Tomato-Setup-…` hotspot, then scan the QR code on
+   the touchscreen to open `http://192.168.4.1/` in a browser.
 3. In WiFiManager, choose **Configure WiFi** to scan for nearby networks,
    or **Configure WiFi (No scan)** to enter a hidden network manually.
    Enter the 2.4 GHz network password and choose **Save**. The board saves

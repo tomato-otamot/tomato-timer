@@ -27,7 +27,7 @@ static SPIClass touchSpi(VSPI);
 static XPT2046_Touchscreen touch(33, 36);
 static tomato::PairingLabel pairing;
 static bool ready;
-static char hotspotName[20], hotspotPassword[13];
+static char hotspotName[20];
 static const char *failure;
 static tomato::FocusTimer focusTimer;
 static time_t focusStartedAt;
@@ -160,7 +160,7 @@ static void drawAppSetup(AppSetup app, bool verified) {
 }
 
 static bool startDiscovery() {
-    uint8_t id[6], proof[16], hotspotSecret[6];
+    uint8_t id[6], proof[16];
     if (esp_efuse_mac_get_default(id) != ESP_OK) return fail("Cannot read factory ID");
     char address[13];
     tomato::hex(id, address);
@@ -169,14 +169,12 @@ static bool startDiscovery() {
     bootloader_random_enable();
     const bool identityOk = loadIdentity();
     esp_fill_random(proof, sizeof(proof));
-    esp_fill_random(hotspotSecret, sizeof(hotspotSecret));
     if (!identityOk) {
         bootloader_random_disable();
         return fail("Cannot load device key");
     }
     pairing = tomato::label(id, proof);
     snprintf(hotspotName, sizeof(hotspotName), "Tomato-Setup-%s", address + 6);
-    tomato::hex(hotspotSecret, hotspotPassword);
     char password[33];
     tomato::hex(proof, password);
     const bool appPrepared = prepareAppSetup(pairing.name, password);
@@ -188,7 +186,7 @@ static bool startDiscovery() {
     if (!Activities::begin()) return fail("Activity storage unavailable");
     if (!FocusSessions::begin()) return fail("Session storage unavailable");
     focusTimer.setActivity(Activities::selected());
-    if (!startWifiWorker(hotspotName, hotspotPassword)) return fail("Wi-Fi worker unavailable");
+    if (!startWifiWorker(hotspotName)) return fail("Wi-Fi worker unavailable");
     return true;
 }
 
@@ -203,15 +201,17 @@ static void drawHotspot(Hotspot status) {
         tft.drawString(status == Hotspot::Starting ? "Opening hotspot..." : "Closing hotspot...", 8, 66, 2);
         return;
     }
-    tft.fillRoundRect(8, 58, 160, 66, 8, ControlBackground);
-    tft.fillRoundRect(176, 58, 136, 66, 8, ControlBackground);
-    tft.setTextColor(ScreenInk, ControlBackground);
-    tft.drawString("Join this hotspot", 16, 68, 2);
-    tft.drawString(hotspotName, 16, 94, 2);
-    tft.drawString("Hotspot password", 184, 68, 2);
-    tft.drawString(hotspotPassword, 184, 94, 2);
-    tft.setTextColor(ScreenInk, ScreenBackground);
-    tft.drawString("Open http://192.168.4.1 in your browser.", 12, 148, 2);
+    const String ip = WiFi.softAPIP().toString();
+    const String url = "http://" + ip + "/";
+    if (drawQr(url.c_str())) {
+        tft.drawString("Join the open hotspot", QrTextX, 60, 1);
+        tft.drawString(hotspotName, QrTextX, 78, 1);
+        tft.drawString("Then scan this QR", QrTextX, 108, 1);
+        tft.drawString("to open setup.", QrTextX, 126, 1);
+        tft.drawString(ip, QrTextX, 156, 1);
+    } else {
+        tft.drawString("Could not generate the setup QR", 8, 89, 2);
+    }
     drawButton("Close hotspot");
 }
 
@@ -450,7 +450,7 @@ static void drawSettings(const IPAddress &address) {
         tft.drawString("Connect to Wi-Fi to edit recipes.", 12, 68, 2);
     } else {
         const String ip = address.toString();
-        const String url = "http://" + ip;
+        const String url = "http://" + ip + "/";
         const bool qrDrawn = drawQr(url.c_str());
         tft.drawString(qrDrawn ? "Scan to edit recipes" : "Edit recipes", QrTextX, 52, 2);
         tft.drawString("IP address", QrTextX, 80, 2);

@@ -28,7 +28,6 @@ static bool pending, working;
 static std::atomic<uint8_t> lastDisconnect;
 static std::atomic<const char *> joinFailure{"Could not connect. Check the Wi-Fi settings and try again."};
 static const char *setupName;
-static const char *setupPassword;
 static Hotspot hotspot = Hotspot::Off;
 
 Hotspot setupHotspot() {
@@ -50,7 +49,7 @@ static void serviceHotspot() {
     if (request != Hotspot::Off && request != Hotspot::Failed) ActivityEditor::stop();
     auto result = request;
     if (request == Hotspot::Starting) {
-        result = openWifiPortal(setupName, setupPassword) ? Hotspot::Open : Hotspot::Failed;
+        result = openWifiPortal(setupName) ? Hotspot::Open : Hotspot::Failed;
     } else if (request == Hotspot::Closing) {
         closeWifiPortal();
         result = Hotspot::Off;
@@ -405,8 +404,7 @@ static void wifiWorker(void *) {
     }
 }
 
-bool startWifiWorker(const char *hotspotName, const char *hotspotPassword) {
+bool startWifiWorker(const char *hotspotName) {
     setupName = hotspotName;
-    setupPassword = hotspotPassword;
     return xTaskCreate(wifiWorker, "tomato-wifi", WifiWorkerStackBytes, nullptr, 1, nullptr) == pdPASS;
 }

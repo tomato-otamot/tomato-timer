@@ -84,7 +84,7 @@ void configureServer() {
 }
 }
 
-bool openWifiPortal(const char *name, const char *password) {
+bool openWifiPortal(const char *name) {
     portal.setDebugOutput(false);
     portal.setConfigPortalBlocking(false);
     portal.setRestorePersistent(false);
@@ -94,7 +94,7 @@ bool openWifiPortal(const char *name, const char *password) {
     portal.setShowInfoErase(false);
     portal.setShowInfoUpdate(false);
     portal.setWebServerCallback(configureServer);
-    portal.startConfigPortal(name, password);
+    portal.startConfigPortal(name);
     const bool active = portal.getConfigPortalActive();
     if (!active || WiFi.softAPIP() != PortalAddress) {
         if (active) closeWifiPortal();
