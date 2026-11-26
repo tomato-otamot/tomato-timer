@@ -90,13 +90,14 @@ reboot, the CYD uses its saved link and checks it again when online. A board
 paired before this update can recover the link once online after the updated
 `pairingSessions` Function is deployed. No new rules are needed for that check.
 
-Use **Next activity** to choose Work (25 minutes), Arts (40 minutes), or a
-10-second test. **Start focus** starts the countdown. A completed focus session
-automatically starts a short break, or a long break when you've completed the
-configured number of sessions. When the break ends, press **Start focus** to
-begin the next session. **Skip break** ends the break immediately. **Finish
-early** records the time worked without counting that session toward the
-cycle. Switching activities or restarting the board starts a new cycle.
+Use the arrows beside the timer ring to choose Work (25 minutes), Arts (40
+minutes), or a 10-second test. Tap inside the timer ring to start the countdown.
+Tap again during focus to finish early and record the time worked without
+counting the session toward the cycle. A completed focus session automatically
+starts a short break, or a long break when you've completed the configured
+number of sessions. When the break ends, tap inside the ring to begin the next
+session. **Skip break** ends the break immediately. Switching activities or
+restarting the board starts a new cycle.
 The countdown and breaks run on the board even while offline.
 
 ## Edit activities
@@ -127,7 +128,7 @@ uploading the firmware so the backend and Stats page use the new format.
 
 Start a session once the CYD has verified its link and synced its clock.
 You can lose Wi-Fi after that and still complete a session. Finishing the
-countdown or tapping **Finish early** saves one pending record in flash.
+countdown or tapping inside the ring to finish early saves one pending record in flash.
 The CYD retries automatically when online and offers **Retry now**. A
 pending session survives a reboot. It clears when the backend acknowledges
 the upload, and retries keep the same session ID.

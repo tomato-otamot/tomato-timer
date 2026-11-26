@@ -34,6 +34,20 @@ static time_t focusStartedAt;
 static int32_t focusEpoch;
 using QueueStatus = FocusSessions::Status;
 
+static constexpr uint16_t TimerBackground = 0x10a3;
+static constexpr uint16_t TimerInk = TFT_WHITE;
+static constexpr uint16_t FocusRed = 0xfb8c;
+static constexpr uint16_t BreakTeal = 0x5eb8;
+static constexpr uint16_t TimerTrack = 0x31c8;
+static constexpr uint16_t TimerControl = 0x2986;
+static constexpr uint16_t ProgressGrey = 0x6b6d;
+static constexpr int TimerX = 120;
+static constexpr int RingY = 164;
+static constexpr int RingRadius = 78;
+static constexpr int RingInnerRadius = 70;
+static constexpr int ArrowTouchWidth = TimerX - RingRadius - 2;
+static constexpr int ArrowTouchHalfHeight = 24;
+
 enum class View { Home, Settings, Hotspot, App, Browser, DiscardSession };
 
 static bool fail(const char *reason) {
@@ -52,9 +66,10 @@ static void drawCode(esp_qrcode_handle_t qr) {
                 tft.fillRect(left + x*scale, 46 + 4*scale + y*scale, scale, scale, TFT_BLACK);
 }
 
-static void drawSetupButton(const char *label, int x = 8, int width = 224) {
-    tft.fillRoundRect(x, 270, width, 42, 6, TFT_NAVY);
-    tft.setTextColor(TFT_WHITE, TFT_NAVY);
+static void drawSetupButton(const char *label, int x = 8, int width = 224,
+                            uint16_t background = TFT_NAVY, uint16_t foreground = TFT_WHITE) {
+    tft.fillRoundRect(x, 270, width, 42, 6, background);
+    tft.setTextColor(foreground, background);
     tft.drawCentreString(label, x + width / 2, 283, 2);
 }
 
@@ -238,44 +253,84 @@ static void drawPendingSession(QueueStatus session) {
     }
     tft.drawCentreString(title, 120, 95, 2);
     tft.drawCentreString(message, 120, 150, 2);
-    if (session == QueueStatus::Stale) drawSetupButton("Discard pending session");
-    else if (session != QueueStatus::Uploading) drawSetupButton("Retry now");
+    if (session == QueueStatus::Stale) drawSetupButton("Discard pending session", 8, 224, TimerControl, TimerInk);
+    else if (session != QueueStatus::Uploading) drawSetupButton("Retry now", 8, 224, TimerControl, TimerInk);
 }
 
 static void drawDiscardSession() {
-    tft.fillScreen(TFT_WHITE);
-    tft.setTextColor(TFT_BLACK, TFT_WHITE);
+    tft.fillScreen(TimerBackground);
+    tft.setTextColor(TimerInk, TimerBackground);
     tft.drawCentreString("Discard the pending session?", 120, 84, 2);
     tft.drawCentreString("This removes it from the CYD.", 120, 132, 2);
-    drawSetupButton("Keep", 8, 108);
-    drawSetupButton("Discard", 124, 108);
+    drawSetupButton("Keep", 8, 108, TimerControl, TimerInk);
+    drawSetupButton("Discard", 124, 108, TimerControl, TimerInk);
+}
+
+static void drawActivityName(String name) {
+    constexpr int MaxWidth = 216;
+    const int font = tft.textWidth(name, 2) <= MaxWidth ? 2 : 1;
+    if (tft.textWidth(name, font) > MaxWidth) {
+        const int available = MaxWidth - tft.textWidth("...", font);
+        do {
+            size_t end = name.length() - 1;
+            while (end > 0 && (static_cast<uint8_t>(name[end]) & 0xc0) == 0x80) --end;
+            name.remove(end);
+        } while (tft.textWidth(name, font) > available);
+        name += "...";
+    }
+    tft.drawCentreString(name, TimerX, 58, font);
+}
+
+static void drawActivityArrow(bool forward) {
+    const int x = forward ? 2 * TimerX - ArrowTouchWidth / 2 : ArrowTouchWidth / 2;
+    const int tip = x + (forward ? 4 : -4);
+    const int tail = x + (forward ? -4 : 4);
+    tft.fillRoundRect(x - 16, RingY - 21, 32, 42, 8, TimerControl);
+    tft.drawWideLine(tail, RingY - 8, tip, RingY, 3, TimerInk, TimerControl);
+    tft.drawWideLine(tip, RingY, tail, RingY + 8, 3, TimerInk, TimerControl);
+}
+
+static void drawCycleProgress() {
+    const int total = focusTimer.activity().allGold;
+    const int completed = focusTimer.completedTomatoes();
+    const int spacing = total <= 9 ? 12 : total <= 52 ? 8 : 5;
+    const int perRow = 100 / spacing + 1;
+    const int radius = std::min(4, spacing / 2 - 1);
+    for (int start = 0; start < total; start += perRow) {
+        const int count = std::min(perRow, total - start);
+        const int left = TimerX - (count - 1) * spacing / 2;
+        const int y = RingY + 20 + (start / perRow) * spacing;
+        for (int dot = 0; dot < count; ++dot) {
+            tft.fillCircle(left + dot * spacing, y, radius, start + dot < completed ? FocusRed : ProgressGrey);
+        }
+    }
 }
 
 static void drawTimerFrame(bool justPaired, QueueStatus queue, bool timeAndLinkReady) {
     using State = tomato::FocusTimer::State;
     const auto state = focusTimer.state();
-    tft.fillScreen(TFT_WHITE);
-    tft.fillRect(0, 0, 240, 42, TFT_NAVY);
-    tft.setTextColor(TFT_WHITE, TFT_NAVY);
-    const char *title = state == State::ShortBreak ? "Short break" :
-                        state == State::LongBreak ? "Long break" : "Focus timer";
-    tft.drawString(title, 8, 12, 2);
-    tft.drawRightString("Settings", 230, 12, 2);
-    tft.setTextColor(TFT_BLACK, TFT_WHITE);
+    tft.fillScreen(TimerBackground);
+    tft.drawFastHLine(8, 43, 224, TimerTrack);
+    const char *title = "Focus timer";
+    if (state == State::Focus) title = "Focus";
+    if (state == State::ShortBreak) title = "Short break";
+    if (state == State::LongBreak) title = "Long break";
+    tft.setTextColor(TimerInk, TimerBackground);
+    tft.drawString(title, 12, 14, 2);
+    tft.fillRoundRect(151, 7, 81, 29, 6, TimerControl);
+    tft.setTextColor(TimerInk, TimerControl);
+    tft.drawCentreString("Settings", 191, 14, 2);
+    tft.setTextColor(TimerInk, TimerBackground);
     if (!focusTimer.active() && !FocusSessions::canStart(queue)) {
         drawPendingSession(queue);
         return;
     }
     const String &name = focusTimer.activity().name;
     if (name.isEmpty()) {
-        tft.drawCentreString("No activities", 120, 79, 2);
+        tft.drawCentreString("No activities", TimerX, 146, 2);
     } else {
-        tft.drawCentreString(name, 120, 79, tft.textWidth(name, 2) <= 224 ? 2 : 1);
-        char progress[24];
-        snprintf(progress, sizeof(progress), "%lu of %lu complete",
-                 static_cast<unsigned long>(focusTimer.completedTomatoes()),
-                 static_cast<unsigned long>(focusTimer.activity().allGold));
-        tft.drawCentreString(progress, 120, 103, 2);
+        drawActivityName(name);
+        drawCycleProgress();
     }
     const char *message = "";
     if (focusTimer.onBreak()) {
@@ -284,32 +339,57 @@ static void drawTimerFrame(bool justPaired, QueueStatus queue, bool timeAndLinkR
         else message = "Focus saved. Sync pending.";
     } else if (state != State::Focus) {
         if (state == State::BreakComplete) message = "Break complete";
-        else if (state == State::FocusStopped) message = "Focus stopped";
         else if (queue == QueueStatus::Uploaded) message = "Session saved";
         else if (name.isEmpty()) message = "Add one in Settings";
         else if (!timeAndLinkReady) message = "Waiting for internet time and link";
         else if (justPaired) message = "Device paired";
     }
-    tft.drawCentreString(message, 120, 216, 2);
+    tft.drawCentreString(message, TimerX, 245, 2);
     if (focusTimer.onBreak()) {
-        drawSetupButton("Skip break");
-    } else if (state == State::Focus) {
-        drawSetupButton("Finish early");
-    } else if (!name.isEmpty()) {
-        drawSetupButton("Next activity", 8, 108);
-        if (timeAndLinkReady) drawSetupButton("Start focus", 124, 108);
+        drawSetupButton("Skip break", 8, 224, TimerControl, TimerInk);
+    } else if (!focusTimer.active() && !name.isEmpty()) {
+        drawActivityArrow(false);
+        drawActivityArrow(true);
     }
 }
 
-static void drawCountdown(uint32_t seconds) {
+static void drawRingArc(uint32_t start, uint32_t end, uint16_t color) {
+    tft.drawArc(TimerX, RingY, RingRadius, RingInnerRadius, start, end, color, TimerBackground);
+}
+
+static void drawCountdown(uint32_t seconds, uint32_t previousSeconds, bool redraw) {
+    const uint32_t duration = focusTimer.phaseDuration();
+    if (!duration) return;
+
+    const uint32_t drained = (duration - seconds) * 360 / duration;
+    // The display library measures clockwise from 6 o'clock. Start at 12 instead.
+    const uint32_t end = (drained + 180) % 360;
+    tft.startWrite();
+    if (redraw) {
+        const uint16_t color = focusTimer.onBreak() ? BreakTeal : FocusRed;
+        if (drained == 0) {
+            drawRingArc(0, 360, color);
+        } else {
+            drawRingArc(0, 360, TimerTrack);
+            drawRingArc(end, 180, color);
+        }
+    } else {
+        const uint32_t previous = (duration - previousSeconds) * 360 / duration;
+        if (drained > previous) drawRingArc((previous + 180) % 360, end, TimerTrack);
+    }
+
+    const bool wideTime = seconds >= 100 * 60;
+    if (!redraw && wideTime != (previousSeconds >= 100 * 60)) {
+        tft.fillRect(TimerX - 60, 139, 120, 32, TimerBackground);
+    }
     char time[12];
     snprintf(time, sizeof(time), "%02lu:%02lu", static_cast<unsigned long>(seconds / 60),
              static_cast<unsigned long>(seconds % 60));
-    tft.fillRect(0, 126, 240, 60, TFT_WHITE);
-    tft.setTextColor(TFT_BLACK, TFT_WHITE);
-    tft.setTextSize(3);
-    tft.drawCentreString(time, 120, 130, 2);
+    tft.setTextColor(TimerInk, TimerBackground);
+    tft.setTextSize(wideTime ? 3 : 4);
+    tft.drawCentreString(time, TimerX, wideTime ? 143 : 139, 1);
     tft.setTextSize(1);
+    tft.endWrite();
 }
 
 static void drawSettings(const IPAddress &address) {
@@ -335,15 +415,7 @@ void setup() {
     touch.begin(touchSpi);
     touch.setRotation(0);
     ready = startDiscovery();
-    if (ready) {
-        if (deviceLinked()) {
-            const auto queue = FocusSessions::status();
-            drawTimerFrame(false, queue, false);
-            if (FocusSessions::canStart(queue)) drawCountdown(focusTimer.remaining(millis()));
-        } else {
-            drawSetup();
-        }
-    } else {
+    if (!ready) {
         tft.fillScreen(TFT_NAVY);
         tft.setTextColor(TFT_WHITE, TFT_NAVY);
         tft.drawString("Setup unavailable. Restart.", 8, 24, 2);
@@ -430,7 +502,7 @@ void loop() {
             const auto seconds = focusTimer.remaining(now);
             if (dirty) drawTimerFrame(justPaired, queue, timeAndLinkReady);
             if ((focusTimer.active() || FocusSessions::canStart(queue)) && (dirty || seconds != shownSeconds)) {
-                drawCountdown(seconds);
+                drawCountdown(seconds, shownSeconds, dirty);
                 shownSeconds = seconds;
             }
         } else if (dirty) {
@@ -476,9 +548,33 @@ void loop() {
         const TS_Point point = touch.getPoint();
         const int x = constrain(map(point.x, 395, 3895, 0, 239), 0, 239);
         const int y = constrain(map(point.y, 300, 3900, 0, 319), 0, 319);
+        const int dx = x - TimerX, dy = y - RingY;
+        const bool insideRing = dx * dx + dy * dy <= RingInnerRadius * RingInnerRadius;
         if (view == View::Home && linked && x >= 145 && y < 45) {
             view = View::Settings;
             dirty = true;
+        } else if (view == View::Home && linked && !focusTimer.active() &&
+                   FocusSessions::canStart(queue) && !focusTimer.activity().name.isEmpty() &&
+                   abs(y - RingY) < ArrowTouchHalfHeight &&
+                   (x < ArrowTouchWidth || x >= 2 * TimerX - ArrowTouchWidth)) {
+            focusTimer.setActivity(Activities::selectAdjacent(x > TimerX));
+            justPaired = false;
+            dirty = true;
+        } else if (view == View::Home && linked && insideRing && !focusTimer.onBreak()) {
+            const auto state = focusTimer.state();
+            const bool running = state == tomato::FocusTimer::State::Focus;
+            const bool canStart = FocusSessions::canStart(queue) && timeAndLinkReady &&
+                                  focusTimer.activity().tomatoTime > 0;
+            if (running || canStart) {
+                if (!running) {
+                    focusStartedAt = wallTime;
+                    focusEpoch = epoch;
+                }
+                focusTimer.startOrStop(now);
+                saveFinishedFocus(state);
+                justPaired = false;
+                dirty = true;
+            }
         } else if (y >= 267 && y < 318) {
             switch (view) {
             case View::Home:
@@ -493,24 +589,12 @@ void loop() {
                         openAppSetup();
                         view = View::App;
                     }
-                } else if (focusTimer.active()) {
-                    const auto state = focusTimer.state();
+                } else if (focusTimer.onBreak()) {
                     focusTimer.startOrStop(now);
-                    saveFinishedFocus(state);
                     justPaired = false;
-                } else if (queue == QueueStatus::Stale) {
-                    view = View::DiscardSession;
-                } else if (!FocusSessions::canStart(queue)) {
-                    if (queue != QueueStatus::Uploading) FocusSessions::retryNow();
-                } else {
-                    if (x < 120) {
-                        focusTimer.setActivity(Activities::selectNext());
-                    } else if (timeAndLinkReady && focusTimer.activity().tomatoTime > 0) {
-                        focusStartedAt = wallTime;
-                        focusEpoch = epoch;
-                        focusTimer.startOrStop(now);
-                    }
-                    justPaired = false;
+                } else if (!focusTimer.active() && !FocusSessions::canStart(queue)) {
+                    if (queue == QueueStatus::Stale) view = View::DiscardSession;
+                    else if (queue != QueueStatus::Uploading) FocusSessions::retryNow();
                 }
                 break;
             case View::DiscardSession:

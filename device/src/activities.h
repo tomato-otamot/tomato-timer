@@ -23,7 +23,7 @@ enum class SaveResult { Saved, Conflict, Invalid, StorageUnavailable };
 bool begin();
 uint32_t generation();
 Activity selected();
-Activity selectNext();
+Activity selectAdjacent(bool forward);
 void describe(JsonDocument &result);
 SaveResult save(const String &expectedRevision, JsonArrayConst list);
 void sync();

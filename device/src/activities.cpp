@@ -165,10 +165,10 @@ Activity selected() {
   return count ? items[selectedIndex] : Activity{};
 }
 
-Activity selectNext() {
+Activity selectAdjacent(bool forward) {
   CatalogGuard guard;
   if (!count) return {};
-  selectedIndex = (selectedIndex + 1) % count;
+  selectedIndex = (selectedIndex + (forward ? 1 : count - 1)) % count;
   return items[selectedIndex];
 }
 

@@ -33,10 +33,15 @@ public:
         }
     }
 
+    uint32_t phaseDuration() const {
+        if (state_ == State::ShortBreak) return activity().shortBreak;
+        if (state_ == State::LongBreak) return activity().longBreak;
+        return activity().tomatoTime;
+    }
+
     uint32_t remaining(uint32_t now) const {
-        if (!active()) return activity().tomatoTime;
-        const uint32_t duration = state_ == State::ShortBreak ? activity().shortBreak :
-                                  state_ == State::LongBreak ? activity().longBreak : activity().tomatoTime;
+        const uint32_t duration = phaseDuration();
+        if (!active()) return duration;
         const uint32_t elapsed = (now - startedAt_) / 1000;
         return elapsed < duration ? duration - elapsed : 0;
     }
