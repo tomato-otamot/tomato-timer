@@ -43,9 +43,10 @@ static constexpr uint16_t ProgressGrey = 0x6b6d;
 static constexpr int ScreenWidth = 320;
 static constexpr int ScreenHeight = 240;
 static constexpr int TimerX = ScreenWidth / 2;
-static constexpr int RingY = 129;
-static constexpr int RingRadius = 72;
-static constexpr int RingInnerRadius = 64;
+static constexpr int RingY = 113;
+static constexpr int RingRadius = 78;
+static constexpr int RingInnerRadius = 70;
+static constexpr int BreakLabelY = RingY - RingRadius - 19;
 static constexpr int DigitsY = RingY - 21;
 static constexpr int ProgressY = RingY + 17;
 static constexpr int QrTextX = 172;
@@ -273,11 +274,11 @@ static void drawDiscardSession() {
     drawSetupButton("Discard", FooterDiscard, TimerControl, TimerInk);
 }
 
-static void drawActivityName(String name) {
-    constexpr int MaxWidth = ScreenWidth - 24;
-    const int font = tft.textWidth(name, 2) <= MaxWidth ? 2 : 1;
-    if (tft.textWidth(name, font) > MaxWidth) {
-        const int available = MaxWidth - tft.textWidth("...", font);
+static void drawActivityName(String name, const ScreenRect &rect) {
+    const int maxWidth = rect.width - 12;
+    const int font = tft.textWidth(name, 2) <= maxWidth ? 2 : 1;
+    if (tft.textWidth(name, font) > maxWidth) {
+        const int available = maxWidth - tft.textWidth("...", font);
         do {
             size_t end = name.length() - 1;
             while (end > 0 && (static_cast<uint8_t>(name[end]) & 0xc0) == 0x80) --end;
@@ -285,7 +286,7 @@ static void drawActivityName(String name) {
         } while (tft.textWidth(name, font) > available);
         name += "...";
     }
-    tft.drawCentreString(name, TimerX, 40, font);
+    tft.drawCentreString(name, rect.centerX(), rect.centerY() - tft.fontHeight(font) / 2, font);
 }
 
 static void drawSettingsButton() {
@@ -303,11 +304,10 @@ static void drawSettingsButton() {
 static void drawActivityArrow(bool forward) {
     const auto &rect = forward ? NextArrow : PreviousArrow;
     const int x = rect.centerX();
-    const int tip = x + (forward ? 4 : -4);
-    const int tail = x + (forward ? -4 : 4);
-    tft.fillRoundRect(rect.x, rect.y, rect.width, rect.height, 8, TimerControl);
-    tft.drawWideLine(tail, RingY - 8, tip, RingY, 3, TimerInk, TimerControl);
-    tft.drawWideLine(tip, RingY, tail, RingY + 8, 3, TimerInk, TimerControl);
+    const int tip = x + (forward ? 7 : -7);
+    const int tail = x + (forward ? -7 : 7);
+    tft.drawWideLine(tail, RingY - 12, tip, RingY, 4, TimerInk, TimerBackground);
+    tft.drawWideLine(tip, RingY, tail, RingY + 12, 4, TimerInk, TimerBackground);
 }
 
 static void drawCycleProgress() {
@@ -332,14 +332,16 @@ static void drawTimerFrame(bool justPaired, bool storageFull, bool hasStale, boo
     tft.fillScreen(TimerBackground);
     tft.setTextColor(TimerInk, TimerBackground);
     drawSettingsButton();
+    const bool canDiscard = !focusTimer.active() && storageFull && hasStale;
     const String &name = focusTimer.activity().name;
     if (name.isEmpty()) {
         tft.drawCentreString("No activities", TimerX, RingY - 8, 2);
     } else {
         if (focusTimer.onBreak()) {
-            tft.drawCentreString(state == State::LongBreak ? "Long break" : "Short break", TimerX, 40, 2);
+            tft.drawCentreString(state == State::LongBreak ? "Long break" : "Short break",
+                                 TimerX, BreakLabelY, 2);
         } else {
-            drawActivityName(name);
+            drawActivityName(name, canDiscard ? FooterKeep : Footer);
         }
         drawCycleProgress();
     }
@@ -351,8 +353,7 @@ static void drawTimerFrame(bool justPaired, bool storageFull, bool hasStale, boo
         else if (!timeAndLinkReady) message = "Waiting for internet time and link";
         else if (justPaired) message = "Device paired";
     }
-    const bool canDiscard = !focusTimer.active() && storageFull && hasStale;
-    tft.drawCentreString(message, canDiscard ? FooterKeep.centerX() : TimerX, Footer.centerY() - 8, 2);
+    tft.drawString(message, 12, 12, 2);
     if (focusTimer.onBreak()) {
         drawSetupButton("Skip break", Footer, TimerControl, TimerInk);
     } else if (!focusTimer.active()) {

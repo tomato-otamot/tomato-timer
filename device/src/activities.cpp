@@ -48,10 +48,11 @@ constexpr size_t MaxActivities = 10;
 constexpr size_t MaxNameBytes = 40;
 constexpr char ActivitiesKey[] = "activities";
 
-Activity items[MaxActivities] = {{"work", "Work", DefaultTomatoTime}, {"arts", "Arts", 2400}, {"custom", "10-second test", 10}};
-size_t count = 3;
+const Activity DefaultActivity{"default-focus", "Default", DefaultTomatoTime};
+Activity items[MaxActivities] = {DefaultActivity};
+size_t count = 1;
 size_t selectedIndex = 0;
-String revision = "defaults-v2";
+String revision = "defaults-v3";
 bool containsId(const Activity *list, size_t length, const String &id) {
   for (size_t i = 0; i < length; ++i) {
     if (list[i].id == id) return true;
@@ -149,7 +150,7 @@ bool begin() {
       const String savedRevision = saved["revision"] | "";
       Activity restored[MaxActivities];
       const auto list = saved["activities"].as<JsonArrayConst>();
-      if (safeDocumentId(savedRevision, 32) && readList(list, restored, false)) {
+      if (list.size() > 0 && safeDocumentId(savedRevision, 32) && readList(list, restored, false)) {
         replaceList(restored, list.size(), savedRevision);
       }
     }
@@ -193,12 +194,17 @@ SaveResult save(const String &expectedRevision, JsonArrayConst list) {
   if (expectedRevision != revision) return SaveResult::Conflict;
   Activity updated[MaxActivities];
   if (!readList(list, updated, true)) return SaveResult::Invalid;
+  size_t length = list.size();
+  if (length == 0) {
+    updated[0] = DefaultActivity;
+    length = 1;
+  }
   const String newRevision = randomHex(8);
   if (newRevision.length() != 16 || newRevision == revision) return SaveResult::StorageUnavailable;
 
   JsonDocument document;
   document["revision"] = newRevision;
-  writeList(document["activities"].to<JsonArray>(), updated, list.size());
+  writeList(document["activities"].to<JsonArray>(), updated, length);
   String serialized;
   serializeJson(document, serialized);
   Preferences storage;
@@ -208,7 +214,7 @@ SaveResult save(const String &expectedRevision, JsonArrayConst list) {
   }
   {
     CatalogGuard guard;
-    replaceList(updated, list.size(), newRevision);
+    replaceList(updated, length, newRevision);
     ++changed;
   }
   nextSync = millis();

@@ -91,8 +91,8 @@ reboot, the CYD uses its saved link and checks it again when online. A board
 paired before this update can recover the link once online after the updated
 `pairingSessions` Function is deployed. No new rules are needed for that check.
 
-Use the arrows beside the timer ring to choose Work (25 minutes), Arts (40
-minutes), or a 10-second test. Tap inside the timer ring to start the countdown.
+Use the arrows beside the timer ring to choose an activity. Tap inside the
+ring to start the countdown.
 Tap again during focus to finish early and record the time worked without
 counting the session toward the cycle. A completed focus session automatically
 starts a short break, or a long break when you've completed the configured
@@ -106,7 +106,9 @@ The countdown and breaks run on the board even while offline.
 On a paired CYD, open **Settings** and type the address under **Edit
 activities** into a browser on the same Wi-Fi. The editor saves up to ten
 activities to the board's flash. Any browser on the local subnet can edit
-the list after pairing. A running cycle phase keeps the activity and timing settings
+the list after pairing. An empty list starts with one activity named **Focus**.
+Saving an empty list in the editor restores **Focus** with the defaults below.
+A running cycle phase keeps the activity and timing settings
 it started with. **Save to device** works with a local Wi-Fi connection even
 when the internet is unavailable.
 
@@ -121,7 +123,7 @@ When the board can reach Firebase, it syncs the latest list to
 | `long_break` | Break duration in seconds after a full cycle | 900 (15 minutes) |
 
 If the board has a list saved in the previous format, it starts with the
-built-in activities. Recreate any custom activities in the editor.
+default **Focus** activity. Recreate any custom activities in the editor.
 Deploy `functions:pairingSessions`, Hosting, and Firestore rules before
 uploading the firmware so the backend and Stats page use the new format.
 
