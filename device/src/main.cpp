@@ -33,6 +33,7 @@ static tomato::FocusTimer focusTimer;
 static time_t focusStartedAt;
 static int32_t focusEpoch;
 
+static constexpr uint8_t TimerButtonPin = 27;
 static constexpr uint16_t ScreenBackground = 0x10a3;
 static constexpr uint16_t ScreenInk = TFT_WHITE;
 static constexpr uint16_t FocusRed = 0xfb8c;
@@ -269,6 +270,21 @@ static bool readyToRecord(time_t now, int32_t epoch) {
     return now >= 1704067200 && epoch >= 0;
 }
 
+static bool timerButtonPressed(uint32_t now) {
+    constexpr uint32_t DebounceMs = 30;
+    const bool pressed = digitalRead(TimerButtonPin) == LOW;
+    static bool lastReading = pressed;
+    static bool stablePressed = pressed;
+    static uint32_t changedAt = now;
+    if (pressed != lastReading) {
+        lastReading = pressed;
+        changedAt = now;
+    }
+    if (pressed == stablePressed || now - changedAt < DebounceMs) return false;
+    stablePressed = pressed;
+    return stablePressed;
+}
+
 static void saveFinishedFocus(tomato::FocusTimer::State before) {
     using State = tomato::FocusTimer::State;
     if (before == State::Focus && focusTimer.state() != State::Focus) {
@@ -447,6 +463,7 @@ void setup() {
     Serial.begin(115200);
     pinMode(21, OUTPUT);
     digitalWrite(21, HIGH);
+    pinMode(TimerButtonPin, INPUT_PULLUP);
     tft.init();
     tft.setRotation(3);  // The bottom edge in portrait becomes the left edge.
     touchSpi.begin(25, 39, 32, 33);
@@ -579,6 +596,7 @@ void loop() {
     }
     dirty = false;
 
+    bool timerActionRequested = timerButtonPressed(millis()) && view == View::Home;
     const bool touched = touch.touched();
     if (touched && !touchDown) {
         const TS_Point point = touch.getPoint();
@@ -608,20 +626,7 @@ void loop() {
             justPaired = false;
             dirty = true;
         } else if (view == View::Home && linked && insideRing && !focusTimer.onBreak()) {
-            const auto state = focusTimer.state();
-            const bool running = state == tomato::FocusTimer::State::Focus;
-            const bool canStart = !storageFull && timeAndLinkReady &&
-                                  focusTimer.activity().tomatoTime > 0;
-            if (running || canStart) {
-                if (!running) {
-                    focusStartedAt = wallTime;
-                    focusEpoch = epoch;
-                }
-                focusTimer.startOrStop(now);
-                saveFinishedFocus(state);
-                justPaired = false;
-                dirty = true;
-            }
+            timerActionRequested = true;
         } else if (Footer.contains(x, y)) {
             switch (view) {
             case View::Home:
@@ -637,8 +642,7 @@ void loop() {
                         view = View::App;
                     }
                 } else if (focusTimer.onBreak()) {
-                    focusTimer.startOrStop(now);
-                    justPaired = false;
+                    timerActionRequested = true;
                 } else if (!focusTimer.active() && hasStale && FooterDiscard.contains(x, y)) {
                     view = View::DiscardSession;
                 }
@@ -668,5 +672,20 @@ void loop() {
         }
     }
     touchDown = touched;
+    if (timerActionRequested && view == View::Home && linked) {
+        const bool active = focusTimer.active();
+        const bool canStart = !storageFull && timeAndLinkReady && focusTimer.activity().tomatoTime > 0;
+        if (active || canStart) {
+            if (!active) {
+                focusStartedAt = wallTime;
+                focusEpoch = epoch;
+            }
+            const auto beforeAction = focusTimer.state();
+            focusTimer.startOrStop(now);
+            saveFinishedFocus(beforeAction);
+            justPaired = false;
+            dirty = true;
+        }
+    }
     delay(10);
 }
