@@ -1,8 +1,9 @@
 # Tomato CYD firmware
 
 The supported board is the ESP32-2432S028 CYD with an ST7789 display and
-XPT2046 resistive touch. Open the repository root in VS Code with PlatformIO
-installed, or run these commands from the root.
+XPT2046 resistive touch. Mount it horizontally with the former portrait
+bottom edge on the left. Open the repository root in VS Code with
+PlatformIO installed, or run these commands from the root.
 
 ```sh
 pio run

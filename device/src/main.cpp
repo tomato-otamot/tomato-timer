@@ -40,12 +40,36 @@ static constexpr uint16_t BreakTeal = 0x5eb8;
 static constexpr uint16_t TimerTrack = 0x31c8;
 static constexpr uint16_t TimerControl = 0x2986;
 static constexpr uint16_t ProgressGrey = 0x6b6d;
-static constexpr int TimerX = 120;
-static constexpr int RingY = 164;
-static constexpr int RingRadius = 78;
-static constexpr int RingInnerRadius = 70;
-static constexpr int ArrowTouchWidth = TimerX - RingRadius - 2;
-static constexpr int ArrowTouchHalfHeight = 24;
+static constexpr int ScreenWidth = 320;
+static constexpr int ScreenHeight = 240;
+static constexpr int TimerX = ScreenWidth / 2;
+static constexpr int RingY = 129;
+static constexpr int RingRadius = 72;
+static constexpr int RingInnerRadius = 64;
+static constexpr int DigitsY = RingY - 21;
+static constexpr int ProgressY = RingY + 17;
+static constexpr int QrTextX = 172;
+
+struct ScreenRect {
+    int x, y, width, height;
+
+    bool contains(int px, int py) const {
+        return px >= x && px < x + width && py >= y && py < y + height;
+    }
+
+    int centerX() const { return x + width / 2; }
+    int centerY() const { return y + height / 2; }
+};
+
+static constexpr ScreenRect Footer{8, 204, ScreenWidth - 16, 32};
+static constexpr ScreenRect FooterLeft{8, Footer.y, 96, Footer.height};
+static constexpr ScreenRect FooterMiddle{112, Footer.y, 96, Footer.height};
+static constexpr ScreenRect FooterRight{216, Footer.y, 96, Footer.height};
+static constexpr ScreenRect FooterKeep{8, Footer.y, 148, Footer.height};
+static constexpr ScreenRect FooterDiscard{164, Footer.y, 148, Footer.height};
+static constexpr ScreenRect SettingsButton{232, 5, 80, 30};
+static constexpr ScreenRect PreviousArrow{34, RingY - 24, 44, 48};
+static constexpr ScreenRect NextArrow{242, RingY - 24, 44, 48};
 
 enum class View { Home, Settings, Hotspot, App, Browser, DiscardSession };
 
@@ -56,20 +80,26 @@ static bool fail(const char *reason) {
 
 static void drawCode(esp_qrcode_handle_t qr) {
     const int modules = esp_qrcode_get_size(qr);
-    const int scale = std::min<int>(tft.width(), 190) / (modules + 8);
-    const int left = (tft.width() - modules * scale) / 2;
-    // White background leaves at least four quiet modules around the code.
-    for (int y = 0; y < modules; ++y)
-        for (int x = 0; x < modules; ++x)
-            if (esp_qrcode_get_module(qr, x, y))
-                tft.fillRect(left + x*scale, 46 + 4*scale + y*scale, scale, scale, TFT_BLACK);
+    constexpr int BoxSize = 156;
+    // Reserve four modules of white space on all sides of the code.
+    const int scale = BoxSize / (modules + 8);
+    const int inset = (BoxSize - modules * scale) / 2;
+    const int left = 8 + inset;
+    const int top = 43 + inset;
+    for (int y = 0; y < modules; ++y) {
+        for (int x = 0; x < modules; ++x) {
+            if (esp_qrcode_get_module(qr, x, y)) {
+                tft.fillRect(left + x * scale, top + y * scale, scale, scale, TFT_BLACK);
+            }
+        }
+    }
 }
 
-static void drawSetupButton(const char *label, int x = 8, int width = 224,
+static void drawSetupButton(const char *label, const ScreenRect &rect = Footer,
                             uint16_t background = TFT_NAVY, uint16_t foreground = TFT_WHITE) {
-    tft.fillRoundRect(x, 270, width, 42, 6, background);
+    tft.fillRoundRect(rect.x, rect.y, rect.width, rect.height, 6, background);
     tft.setTextColor(foreground, background);
-    tft.drawCentreString(label, x + width / 2, 283, 2);
+    tft.drawCentreString(label, rect.centerX(), rect.centerY() - 8, 2);
 }
 
 static void drawSetup() {
@@ -79,9 +109,16 @@ static void drawSetup() {
     tft.drawString(pairing.name, 8, 22, 2);
     tft.drawString("Tap Wi-Fi setup to join a network.", 8, 78, 2);
     tft.drawString("Pair device for browser sign-in.", 8, 108, 2);
-    drawSetupButton("Wi-Fi setup", 4, 74);
-    drawSetupButton("Pair device", 83, 74);
-    drawSetupButton("App setup", 162, 74);
+    drawSetupButton("Wi-Fi setup", FooterLeft);
+    drawSetupButton("Pair device", FooterMiddle);
+    drawSetupButton("App setup", FooterRight);
+}
+
+static void drawAppQrStatus(bool verified) {
+    tft.fillRect(QrTextX, 91, ScreenWidth - QrTextX, 52, TFT_WHITE);
+    tft.setTextColor(TFT_BLACK, TFT_WHITE);
+    tft.drawString(verified ? "Secure connection" : "Scan the QR code", QrTextX, 96, 2);
+    tft.drawString(verified ? "verified." : "in the Tomato app.", QrTextX, 120, 2);
 }
 
 static void drawAppSetup(AppSetup app, bool verified) {
@@ -93,10 +130,11 @@ static void drawAppSetup(AppSetup app, bool verified) {
     if (app == AppSetup::Open) {
         esp_qrcode_config_t cfg = ESP_QRCODE_CONFIG_DEFAULT();
         cfg.display_func = drawCode;
-        if (esp_qrcode_generate(&cfg, pairing.qr) != ESP_OK) {
+        if (esp_qrcode_generate(&cfg, pairing.qr) == ESP_OK) {
+            drawAppQrStatus(verified);
+        } else {
             tft.drawString("Could not generate the setup QR", 8, 89, 2);
         }
-        tft.drawString(verified ? "Secure connection verified" : "Scan QR in the Tomato app", 8, 245, 2);
     } else {
         if (app == AppSetup::Starting) label = "Starting Bluetooth...";
         else if (app == AppSetup::Closing) label = "Closing Bluetooth...";
@@ -152,11 +190,11 @@ static void drawHotspot(Hotspot status) {
         tft.drawString(status == Hotspot::Starting ? "Opening hotspot..." : "Closing hotspot...", 8, 66, 2);
         return;
     }
-    tft.drawString("Join this hotspot", 8, 66, 2);
-    tft.drawString(hotspotName, 8, 90, 2);
-    tft.drawString("Hotspot password", 8, 132, 2);
-    tft.drawString(hotspotPassword, 8, 156, 2);
-    tft.drawString("Then open http://192.168.4.1", 8, 204, 2);
+    tft.drawString("Join this hotspot", 8, 49, 2);
+    tft.drawString(hotspotName, 8, 72, 2);
+    tft.drawString("Hotspot password", 8, 108, 2);
+    tft.drawString(hotspotPassword, 8, 131, 2);
+    tft.drawString("Then open http://192.168.4.1", 8, 169, 2);
     drawSetupButton("Close hotspot");
 }
 
@@ -168,10 +206,13 @@ static void drawBrowserPairing(BrowserPairing status, const char *url) {
     case BrowserPairing::CodeReady: {
         esp_qrcode_config_t cfg = ESP_QRCODE_CONFIG_DEFAULT();
         cfg.display_func = drawCode;
-        if (esp_qrcode_generate(&cfg, url) != ESP_OK) {
+        if (esp_qrcode_generate(&cfg, url) == ESP_OK) {
+            tft.drawString("Scan with your", QrTextX, 88, 2);
+            tft.drawString("phone camera.", QrTextX, 112, 2);
+            tft.drawString("Sign in with Google.", QrTextX, 144, 2);
+        } else {
             tft.drawString("Could not generate the setup QR", 8, 89, 2);
         }
-        tft.drawString("Scan with a camera. Sign in once.", 8, 245, 2);
         break;
     }
     case BrowserPairing::Linked:
@@ -226,14 +267,14 @@ static void saveFinishedFocus(tomato::FocusTimer::State before) {
 static void drawDiscardSession() {
     tft.fillScreen(TimerBackground);
     tft.setTextColor(TimerInk, TimerBackground);
-    tft.drawCentreString("Discard old pairing sessions?", 120, 84, 2);
-    tft.drawCentreString("This removes it from the CYD.", 120, 132, 2);
-    drawSetupButton("Keep", 8, 108, TimerControl, TimerInk);
-    drawSetupButton("Discard", 124, 108, TimerControl, TimerInk);
+    tft.drawCentreString("Discard old pairing sessions?", TimerX, 78, 2);
+    tft.drawCentreString("This removes them from the CYD.", TimerX, 108, 2);
+    drawSetupButton("Keep", FooterKeep, TimerControl, TimerInk);
+    drawSetupButton("Discard", FooterDiscard, TimerControl, TimerInk);
 }
 
 static void drawActivityName(String name) {
-    constexpr int MaxWidth = 216;
+    constexpr int MaxWidth = ScreenWidth - 24;
     const int font = tft.textWidth(name, 2) <= MaxWidth ? 2 : 1;
     if (tft.textWidth(name, font) > MaxWidth) {
         const int available = MaxWidth - tft.textWidth("...", font);
@@ -244,14 +285,15 @@ static void drawActivityName(String name) {
         } while (tft.textWidth(name, font) > available);
         name += "...";
     }
-    tft.drawCentreString(name, TimerX, 58, font);
+    tft.drawCentreString(name, TimerX, 40, font);
 }
 
 static void drawActivityArrow(bool forward) {
-    const int x = forward ? 2 * TimerX - ArrowTouchWidth / 2 : ArrowTouchWidth / 2;
+    const auto &rect = forward ? NextArrow : PreviousArrow;
+    const int x = rect.centerX();
     const int tip = x + (forward ? 4 : -4);
     const int tail = x + (forward ? -4 : 4);
-    tft.fillRoundRect(x - 16, RingY - 21, 32, 42, 8, TimerControl);
+    tft.fillRoundRect(rect.x, rect.y, rect.width, rect.height, 8, TimerControl);
     tft.drawWideLine(tail, RingY - 8, tip, RingY, 3, TimerInk, TimerControl);
     tft.drawWideLine(tip, RingY, tail, RingY + 8, 3, TimerInk, TimerControl);
 }
@@ -260,12 +302,12 @@ static void drawCycleProgress() {
     const int total = focusTimer.activity().allGold;
     const int completed = focusTimer.completedTomatoes();
     const int spacing = total <= 9 ? 12 : total <= 52 ? 8 : 5;
-    const int perRow = 100 / spacing + 1;
+    const int perRow = (total <= 9 ? 100 : 92) / spacing + 1;
     const int radius = std::min(4, spacing / 2 - 1);
     for (int start = 0; start < total; start += perRow) {
         const int count = std::min(perRow, total - start);
         const int left = TimerX - (count - 1) * spacing / 2;
-        const int y = RingY + 20 + (start / perRow) * spacing;
+        const int y = ProgressY + (start / perRow) * spacing;
         for (int dot = 0; dot < count; ++dot) {
             tft.fillCircle(left + dot * spacing, y, radius, start + dot < completed ? FocusRed : ProgressGrey);
         }
@@ -276,20 +318,18 @@ static void drawTimerFrame(bool justPaired, bool storageFull, bool hasStale, boo
     using State = tomato::FocusTimer::State;
     const auto state = focusTimer.state();
     tft.fillScreen(TimerBackground);
-    tft.drawFastHLine(8, 43, 224, TimerTrack);
+    tft.drawFastHLine(8, 37, ScreenWidth - 16, TimerTrack);
     const char *title = "Focus timer";
     if (state == State::Focus) title = "Focus";
     if (state == State::ShortBreak) title = "Short break";
     if (state == State::LongBreak) title = "Long break";
     tft.setTextColor(TimerInk, TimerBackground);
-    tft.drawString(title, 12, 14, 2);
-    tft.fillRoundRect(151, 7, 81, 29, 6, TimerControl);
-    tft.setTextColor(TimerInk, TimerControl);
-    tft.drawCentreString("Settings", 191, 14, 2);
+    tft.drawString(title, 12, 12, 2);
+    drawSetupButton("Settings", SettingsButton, TimerControl, TimerInk);
     tft.setTextColor(TimerInk, TimerBackground);
     const String &name = focusTimer.activity().name;
     if (name.isEmpty()) {
-        tft.drawCentreString("No activities", TimerX, 146, 2);
+        tft.drawCentreString("No activities", TimerX, RingY - 8, 2);
     } else {
         drawActivityName(name);
         drawCycleProgress();
@@ -302,16 +342,17 @@ static void drawTimerFrame(bool justPaired, bool storageFull, bool hasStale, boo
         else if (!timeAndLinkReady) message = "Waiting for internet time and link";
         else if (justPaired) message = "Device paired";
     }
-    tft.drawCentreString(message, TimerX, 245, 2);
+    const bool canDiscard = !focusTimer.active() && storageFull && hasStale;
+    tft.drawCentreString(message, canDiscard ? FooterKeep.centerX() : TimerX, Footer.centerY() - 8, 2);
     if (focusTimer.onBreak()) {
-        drawSetupButton("Skip break", 8, 224, TimerControl, TimerInk);
+        drawSetupButton("Skip break", Footer, TimerControl, TimerInk);
     } else if (!focusTimer.active()) {
         if (!name.isEmpty()) {
             drawActivityArrow(false);
             drawActivityArrow(true);
         }
-        if (storageFull && hasStale) {
-            drawSetupButton("Discard old sessions", 8, 224, TimerControl, TimerInk);
+        if (canDiscard) {
+            drawSetupButton("Discard old sessions", FooterDiscard, TimerControl, TimerInk);
         }
     }
 }
@@ -343,14 +384,14 @@ static void drawCountdown(uint32_t seconds, uint32_t previousSeconds, bool redra
 
     const bool wideTime = seconds >= 100 * 60;
     if (!redraw && wideTime != (previousSeconds >= 100 * 60)) {
-        tft.fillRect(TimerX - 60, 139, 120, 32, TimerBackground);
+        tft.fillRect(TimerX - 60, DigitsY, 120, 32, TimerBackground);
     }
     char time[12];
     snprintf(time, sizeof(time), "%02lu:%02lu", static_cast<unsigned long>(seconds / 60),
              static_cast<unsigned long>(seconds % 60));
     tft.setTextColor(TimerInk, TimerBackground);
-    tft.setTextSize(wideTime ? 3 : 4);
-    tft.drawCentreString(time, TimerX, wideTime ? 143 : 139, 1);
+    tft.setTextSize(wideTime ? 2 : 3);
+    tft.drawCentreString(time, TimerX, DigitsY + (wideTime ? 4 : 0), 1);
     tft.setTextSize(1);
     tft.endWrite();
 }
@@ -363,9 +404,9 @@ static void drawSettings(const IPAddress &address) {
     tft.drawString("Edit activities", 8, 105, 2);
     tft.drawString(address == IPAddress() ? "Connect to Wi-Fi first" :
                    "http://" + address.toString(), 8, 129, 2);
-    drawSetupButton("Wi-Fi setup", 4, 74);
-    drawSetupButton("Back", 83, 74);
-    drawSetupButton("App setup", 162, 74);
+    drawSetupButton("Wi-Fi setup", FooterLeft);
+    drawSetupButton("Back", FooterMiddle);
+    drawSetupButton("App setup", FooterRight);
 }
 
 void setup() {
@@ -373,10 +414,10 @@ void setup() {
     pinMode(21, OUTPUT);
     digitalWrite(21, HIGH);
     tft.init();
-    tft.setRotation(0);
+    tft.setRotation(3);  // The bottom edge in portrait becomes the left edge.
     touchSpi.begin(25, 39, 32, 33);
     touch.begin(touchSpi);
-    touch.setRotation(0);
+    touch.setRotation(0);  // Keep the raw axes that the touch calibration was measured in.
     ready = startDiscovery();
     if (!ready) {
         tft.fillScreen(TFT_NAVY);
@@ -486,9 +527,7 @@ void loop() {
         if (dirty || app != shownApp) {
             drawAppSetup(app, verified);
         } else if (app == AppSetup::Open && verified != shownPeer) {
-            tft.fillRect(0, 245, 240, 22, TFT_WHITE);
-            tft.setTextColor(TFT_BLACK, TFT_WHITE);
-            tft.drawString(verified ? "Secure connection verified" : "Scan QR in the Tomato app", 8, 245, 2);
+            drawAppQrStatus(verified);
         }
         shownApp = app;
         shownPeer = verified;
@@ -510,18 +549,18 @@ void loop() {
     const bool touched = touch.touched();
     if (touched && !touchDown) {
         const TS_Point point = touch.getPoint();
-        const int x = constrain(map(point.x, 395, 3895, 0, 239), 0, 239);
-        const int y = constrain(map(point.y, 300, 3900, 0, 319), 0, 319);
+        const int portraitY = constrain(map(point.y, 300, 3900, 0, ScreenWidth - 1), 0, ScreenWidth - 1);
+        const int x = ScreenWidth - 1 - portraitY;
+        const int y = constrain(map(point.x, 395, 3895, 0, ScreenHeight - 1), 0, ScreenHeight - 1);
         const int dx = x - TimerX, dy = y - RingY;
         const bool insideRing = dx * dx + dy * dy <= RingInnerRadius * RingInnerRadius;
-        if (view == View::Home && linked && x >= 145 && y < 45) {
+        if (view == View::Home && linked && SettingsButton.contains(x, y)) {
             view = View::Settings;
             dirty = true;
         } else if (view == View::Home && linked && !focusTimer.active() &&
                    !focusTimer.activity().name.isEmpty() &&
-                   abs(y - RingY) < ArrowTouchHalfHeight &&
-                   (x < ArrowTouchWidth || x >= 2 * TimerX - ArrowTouchWidth)) {
-            focusTimer.setActivity(Activities::selectAdjacent(x > TimerX));
+                   (PreviousArrow.contains(x, y) || NextArrow.contains(x, y))) {
+            focusTimer.setActivity(Activities::selectAdjacent(NextArrow.contains(x, y)));
             justPaired = false;
             dirty = true;
         } else if (view == View::Home && linked && insideRing && !focusTimer.onBreak()) {
@@ -539,38 +578,42 @@ void loop() {
                 justPaired = false;
                 dirty = true;
             }
-        } else if (y >= 267 && y < 318) {
+        } else if (Footer.contains(x, y)) {
             switch (view) {
             case View::Home:
                 if (!linked) {
-                    if (x < 80) {
+                    if (FooterLeft.contains(x, y)) {
                         setSetupHotspot(true);
                         view = View::Hotspot;
-                    } else if (x < 160) {
+                    } else if (FooterMiddle.contains(x, y)) {
                         startBrowserPairing();
                         view = View::Browser;
-                    } else {
+                    } else if (FooterRight.contains(x, y)) {
                         openAppSetup();
                         view = View::App;
                     }
                 } else if (focusTimer.onBreak()) {
                     focusTimer.startOrStop(now);
                     justPaired = false;
-                } else if (!focusTimer.active() && hasStale) {
+                } else if (!focusTimer.active() && hasStale && FooterDiscard.contains(x, y)) {
                     view = View::DiscardSession;
                 }
                 break;
             case View::DiscardSession:
-                if (x >= 120) FocusSessions::discardStale();
-                view = View::Home;
+                if (FooterDiscard.contains(x, y)) {
+                    FocusSessions::discardStale();
+                    view = View::Home;
+                } else if (FooterKeep.contains(x, y)) {
+                    view = View::Home;
+                }
                 break;
             case View::Settings:
-                if (x < 80) {
+                if (FooterLeft.contains(x, y)) {
                     setSetupHotspot(true);
                     view = View::Hotspot;
-                } else if (x < 160) {
+                } else if (FooterMiddle.contains(x, y)) {
                     view = View::Home;
-                } else {
+                } else if (FooterRight.contains(x, y)) {
                     openAppSetup();
                     view = View::App;
                 }
