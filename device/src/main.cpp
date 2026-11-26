@@ -67,7 +67,7 @@ static constexpr ScreenRect FooterMiddle{112, Footer.y, 96, Footer.height};
 static constexpr ScreenRect FooterRight{216, Footer.y, 96, Footer.height};
 static constexpr ScreenRect FooterKeep{8, Footer.y, 148, Footer.height};
 static constexpr ScreenRect FooterDiscard{164, Footer.y, 148, Footer.height};
-static constexpr ScreenRect SettingsButton{232, 5, 80, 30};
+static constexpr ScreenRect SettingsButton{268, 4, 44, 32};
 static constexpr ScreenRect PreviousArrow{34, RingY - 24, 44, 48};
 static constexpr ScreenRect NextArrow{242, RingY - 24, 44, 48};
 
@@ -288,6 +288,18 @@ static void drawActivityName(String name) {
     tft.drawCentreString(name, TimerX, 40, font);
 }
 
+static void drawSettingsButton() {
+    const int x = SettingsButton.centerX();
+    const int y = SettingsButton.centerY();
+    constexpr int toothOffsets[][2] = {{0, 9}, {6, 6}, {9, 0}, {6, -6}};
+    for (const auto &offset : toothOffsets) {
+        const int dx = offset[0], dy = offset[1];
+        tft.drawWideLine(x - dx, y - dy, x + dx, y + dy, 4, TimerInk, TimerBackground);
+    }
+    tft.fillCircle(x, y, 7, TimerInk);
+    tft.fillSmoothCircle(x, y, 3, TimerBackground, TimerInk);
+}
+
 static void drawActivityArrow(bool forward) {
     const auto &rect = forward ? NextArrow : PreviousArrow;
     const int x = rect.centerX();
@@ -318,20 +330,17 @@ static void drawTimerFrame(bool justPaired, bool storageFull, bool hasStale, boo
     using State = tomato::FocusTimer::State;
     const auto state = focusTimer.state();
     tft.fillScreen(TimerBackground);
-    tft.drawFastHLine(8, 37, ScreenWidth - 16, TimerTrack);
-    const char *title = "Focus timer";
-    if (state == State::Focus) title = "Focus";
-    if (state == State::ShortBreak) title = "Short break";
-    if (state == State::LongBreak) title = "Long break";
     tft.setTextColor(TimerInk, TimerBackground);
-    tft.drawString(title, 12, 12, 2);
-    drawSetupButton("Settings", SettingsButton, TimerControl, TimerInk);
-    tft.setTextColor(TimerInk, TimerBackground);
+    drawSettingsButton();
     const String &name = focusTimer.activity().name;
     if (name.isEmpty()) {
         tft.drawCentreString("No activities", TimerX, RingY - 8, 2);
     } else {
-        drawActivityName(name);
+        if (focusTimer.onBreak()) {
+            tft.drawCentreString(state == State::LongBreak ? "Long break" : "Short break", TimerX, 40, 2);
+        } else {
+            drawActivityName(name);
+        }
         drawCycleProgress();
     }
     const char *message = "";
