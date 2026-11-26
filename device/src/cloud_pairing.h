@@ -22,3 +22,4 @@ int readCloudDeviceLink(int32_t &epoch);
 int uploadCloudActivities(int32_t epoch, const char *body);
 
 int uploadCloudFocusSession(int32_t epoch, const char *body);
+int uploadCloudTimerState(int32_t epoch, const char *body);

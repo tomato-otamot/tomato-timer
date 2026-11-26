@@ -1,4 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'app_selection.dart';
 
 enum SetupStep {
   add('Add Tomato', 'Start discovery'),
@@ -15,8 +18,13 @@ enum SetupStep {
 }
 
 class MockSetup extends StatefulWidget {
-  const MockSetup({super.key, required this.onClose});
+  const MockSetup({
+    super.key,
+    required this.onClose,
+    this.appSelectionService,
+  });
   final VoidCallback onClose;
+  final AppSelectionService? appSelectionService;
 
   @override
   State<MockSetup> createState() => _MockSetupState();
@@ -102,6 +110,10 @@ class _MockSetupState extends State<MockSetup> {
               ),
             },
             const SizedBox(height: 24),
+            if (defaultTargetPlatform == TargetPlatform.android) ...[
+              AppSelectionButton(service: widget.appSelectionService),
+              const SizedBox(height: 12),
+            ],
             FilledButton(onPressed: advance, child: Text(step.action)),
             if (step == SetupStep.register)
               TextButton(

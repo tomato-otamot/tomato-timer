@@ -2,12 +2,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import 'firebase_options.dart';
 import 'device_home.dart';
 import 'device_link.dart';
 import 'registration.dart';
+import 'timer_sync.dart';
 
 // Web OAuth client ID from your Firebase configuration.
 const googleWebClientId =
@@ -20,6 +23,11 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
   configureDeviceLinkStore();
+
+  if (defaultTargetPlatform == TargetPlatform.android &&
+      !const bool.fromEnvironment('LOCAL_FIRESTORE')) {
+    FirebaseMessaging.onBackgroundMessage(tomatoMessagingBackgroundHandler);
+  }
 
   await GoogleSignIn.instance.initialize(
     serverClientId: googleWebClientId,
@@ -451,11 +459,16 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DeviceHome(
+    final home = DeviceHome(
       key: ValueKey(user.uid),
       loadLink: () => loadDeviceLink(user.uid),
       unlink: AccountPairing(user).unlink,
       logout: logout,
     );
+    if (defaultTargetPlatform != TargetPlatform.android ||
+        const bool.fromEnvironment('LOCAL_FIRESTORE')) {
+      return home;
+    }
+    return TimerSyncHost(uid: user.uid, child: home);
   }
 }

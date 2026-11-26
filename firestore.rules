@@ -118,6 +118,20 @@ service cloud.firestore {
       allow get: if isOwner(uid);
     }
 
+    match /users/{uid}/timer/current {
+      allow get: if isOwner(uid);
+    }
+
+    match /users/{uid}/fcmTokens/{token} {
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt'])
+        && request.resource.data.token == token
+        && request.resource.data.platform == 'android'
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isOwner(uid);
+      allow read: if false;
+    }
+
     // All other paths are denied by default. Use a dedicated PoC project.
   }
 }

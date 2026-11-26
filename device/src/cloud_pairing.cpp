@@ -133,6 +133,7 @@ static int postSigned(const char *path, const char *id, const char *signature, c
     const char *operation = strcmp(path, "device/status") == 0 ? "link status" :
                             strcmp(path, "device/activities") == 0 ? "activities" :
                             strcmp(path, "device/sessions") == 0 ? "session" :
+                            strcmp(path, "device/timer") == 0 ? "timer" :
                             strcmp(path, "browser/device") == 0 ? "browser" : "app";
     Serial.printf("Tomato pairing: Functions HTTP %d (%s)\n", code, operation);
     if (code == 200 && pairingEpoch) *pairingEpoch = readPairingEpoch(tls);
@@ -144,7 +145,7 @@ static int postSigned(const char *path, const char *id, const char *signature, c
             "unknown-session","session-closed","user-already-linked","device-unavailable",
             "invalid-browser-code","device-not-enrolled","invalid-key","not-found","internal",
             "device-link-changed","invalid-activities","activity-sync-stale","activity-revision-conflict",
-            "invalid-focus-session","session-id-conflict"};
+            "invalid-focus-session","session-id-conflict","invalid-timer-state"};
         char window[96]{};
         size_t filled = 0, total = 0;
         const uint32_t since = millis();
@@ -265,4 +266,8 @@ int uploadCloudActivities(int32_t epoch, const char *body) {
 
 int uploadCloudFocusSession(int32_t epoch, const char *body) {
     return uploadSigned("device/sessions", "sessions/upload", epoch, body);
+}
+
+int uploadCloudTimerState(int32_t epoch, const char *body) {
+    return uploadSigned("device/timer", "timer/state", epoch, body);
 }

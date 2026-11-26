@@ -48,6 +48,25 @@ function validateFocusSession(id, body, now) {
   } };
 }
 
+function validateTimer(id, body, now) {
+  requireThat(body && Object.keys(body).every(key => ['state', 'startedAt', 'endsAt'].includes(key)) &&
+    (body.state === 'stopped' || body.state === 'running'), 400, 'invalid-timer-state');
+  if (body.state === 'stopped') {
+    requireThat(Object.keys(body).length === 1, 400, 'invalid-timer-state');
+    return { state: 'stopped', deviceId: id };
+  }
+  requireThat(Object.keys(body).length === 3 && Number.isSafeInteger(body.startedAt) &&
+    Number.isSafeInteger(body.endsAt) && body.startedAt >= 1704067200 &&
+    body.startedAt <= now + 90 && body.endsAt > now &&
+    body.endsAt - body.startedAt >= 5 && body.endsAt - body.startedAt <= 28800,
+  400, 'invalid-timer-state');
+  return {
+    state: 'running', deviceId: id,
+    startedAt: Timestamp.fromMillis(body.startedAt * 1000),
+    endsAt: Timestamp.fromMillis(body.endsAt * 1000),
+  };
+}
+
 function validDuration(value) {
   return Number.isInteger(value) && value >= 5 && value <= 28800;
 }
@@ -163,6 +182,25 @@ function pairing(db) {
           return;
         }
         tx.create(ref, fields);
+      });
+    },
+    async updateTimer(id, epoch, now, signature, rawBody, parsedBody) {
+      validateDeviceRequest(id, now, signature);
+      validateEpoch(epoch);
+      const fields = validateTimer(id, parsedBody, now);
+      const message = uploadMessage('timer/state', id, epoch, now, rawBody);
+      return db.runTransaction(async tx => {
+        const owner = await uploadOwner(tx, id, epoch, now, signature, message);
+        const ref = db.doc(`users/${owner}/timer/current`);
+        const previous = await tx.get(ref);
+        const unchanged = previous.exists && previous.get('deviceId') === id &&
+          previous.get('pairingEpoch') === epoch && previous.get('state') === fields.state &&
+          (fields.state === 'stopped' ||
+            (previous.get('startedAt')?.isEqual(fields.startedAt) &&
+             previous.get('endsAt')?.isEqual(fields.endsAt)));
+        if (unchanged) return null;
+        tx.set(ref, { ...fields, pairingEpoch: epoch, updatedAt: FieldValue.serverTimestamp() });
+        return { owner };
       });
     },
     async browserDevice(id, hash, expiry, signature) {
