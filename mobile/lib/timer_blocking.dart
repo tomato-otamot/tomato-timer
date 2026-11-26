@@ -62,8 +62,11 @@ class AndroidTimerBlockingGate implements TimerBlockingGate {
 
   @override
   Future<void> stop() async {
-    await blocker.unblockAll();
-    await TomatoTimerDeadline.cancel();
+    try {
+      await blocker.unblockAll();
+    } finally {
+      await TomatoTimerDeadline.cancel();
+    }
   }
 }
 

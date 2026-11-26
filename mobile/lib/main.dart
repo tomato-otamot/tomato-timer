@@ -459,16 +459,21 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final home = DeviceHome(
+    DeviceHome home(Future<void> Function() signOut) => DeviceHome(
       key: ValueKey(user.uid),
       loadLink: () => loadDeviceLink(user.uid),
       unlink: AccountPairing(user).unlink,
-      logout: logout,
+      logout: signOut,
     );
     if (defaultTargetPlatform != TargetPlatform.android ||
         const bool.fromEnvironment('LOCAL_FIRESTORE')) {
-      return home;
+      return home(logout);
     }
-    return TimerSyncHost(uid: user.uid, child: home);
+    return TimerSyncHost(
+      key: ValueKey(user.uid),
+      uid: user.uid,
+      signOut: logout,
+      builder: home,
+    );
   }
 }
