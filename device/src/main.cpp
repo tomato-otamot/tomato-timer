@@ -335,12 +335,13 @@ static void drawTimerFrame(bool justPaired, bool storageFull, bool hasStale, boo
     const bool canDiscard = !focusTimer.active() && storageFull && hasStale;
     const String &name = focusTimer.activity().name;
     if (name.isEmpty()) {
-        tft.drawCentreString("No activities", TimerX, RingY - 8, 2);
+        tft.drawCentreString("No recipes", TimerX, RingY - 8, 2);
     } else {
         if (focusTimer.onBreak()) {
-            tft.drawCentreString(state == State::LongBreak ? "Long break" : "Short break",
+            tft.drawCentreString(state == State::LongBreak ? "All Gold! - Long break" : "Short break",
                                  TimerX, BreakLabelY, 2);
         } else {
+            if (state == State::Focus) tft.drawCentreString("Cooking", TimerX, BreakLabelY, 2);
             drawActivityName(name, canDiscard ? FooterKeep : Footer);
         }
         drawCycleProgress();
@@ -411,7 +412,7 @@ static void drawSettings(const IPAddress &address) {
     tft.setTextColor(TFT_BLACK, TFT_WHITE);
     tft.drawString("Settings", 8, 12, 2);
     tft.drawString(pairing.name, 8, 49, 2);
-    tft.drawString("Edit activities", 8, 105, 2);
+    tft.drawString("Edit recipes", 8, 105, 2);
     tft.drawString(address == IPAddress() ? "Connect to Wi-Fi first" :
                    "http://" + address.toString(), 8, 129, 2);
     drawSetupButton("Wi-Fi setup", FooterLeft);

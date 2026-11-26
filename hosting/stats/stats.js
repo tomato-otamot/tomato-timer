@@ -210,7 +210,7 @@ function renderSessions(sessions, date) {
     const row = element('li', undefined, 'session');
     const start = element('time', sessionDate.format(started), 'session-start');
     start.dateTime = started.toISOString();
-    const result = outcome === 'completed' ? 'Tomato picked' : 'Stopped early';
+    const result = outcome === 'completed' ? 'Completed' : 'Stopped early';
     row.append(element('strong', name, 'session-name'), element('span', duration(seconds), 'session-time'),
       start, element('span', result, 'session-outcome'));
     list.append(row);

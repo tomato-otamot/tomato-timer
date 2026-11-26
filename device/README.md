@@ -91,22 +91,21 @@ reboot, the CYD uses its saved link and checks it again when online. A board
 paired before this update can recover the link once online after the updated
 `pairingSessions` Function is deployed. No new rules are needed for that check.
 
-Use the arrows beside the timer ring to choose an activity. Tap inside the
-ring to start the countdown.
-Tap again during focus to finish early and record the time worked without
-counting the session toward the cycle. A completed focus session automatically
-starts a short break, or a long break when you've completed the configured
-number of sessions. When the break ends, tap inside the ring to begin the next
-session. **Skip break** ends the break immediately. Switching activities or
-restarting the board starts a new cycle.
+Use the arrows beside the timer ring to choose a recipe. Tap inside the ring
+to start cooking. Tap again to stop early and record the time worked.
+Each focus session is a tomato. There’s a short break between tomatoes.
+Finish the number set in your recipe to make **All Gold** and start a
+long break. When the break ends, tap inside the ring to start the next tomato.
+**Skip break** ends the break immediately. Switching recipes or restarting
+the board starts a new cycle.
 The countdown and breaks run on the board even while offline.
 
-## Edit activities
+## Edit recipes
 
 On a paired CYD, open **Settings** and type the address under **Edit
-activities** into a browser on the same Wi-Fi. The editor saves up to ten
-activities to the board's flash. Any browser on the local subnet can edit
-the list after pairing. An empty list starts with one activity named **Focus**.
+recipes** into a browser on the same Wi-Fi. The editor saves up to ten recipes
+to the board's flash. Any browser on the local subnet can edit the list after
+pairing. An empty list starts with one recipe named **Focus**.
 Saving an empty list in the editor restores **Focus** with the defaults below.
 A running cycle phase keeps the activity and timing settings
 it started with. **Save to device** works with a local Wi-Fi connection even
@@ -115,11 +114,11 @@ when the internet is unavailable.
 When the board can reach Firebase, it syncs the latest list to
 `users/{ownerUid}/activitiesConfig/current`. Each entry has an ID, a name, and four timing fields.
 
-| Field | Meaning | Default for new activities |
+| Field | Meaning | Default for new recipes |
 | --- | --- | --- |
-| `tomato_time` | Focus duration in seconds | 1500 (25 minutes) |
-| `short_break` | Break duration in seconds between focus sessions | 300 (5 minutes) |
-| `all_gold` | Completed focus sessions per cycle | 4 |
+| `tomato_time` | Duration of one tomato in seconds | 1500 (25 minutes) |
+| `short_break` | Break duration in seconds between tomatoes | 300 (5 minutes) |
+| `all_gold` | Tomatoes to cook to make All Gold | 4 |
 | `long_break` | Break duration in seconds after a full cycle | 900 (15 minutes) |
 
 If the board has a list saved in the previous format, it starts with the
