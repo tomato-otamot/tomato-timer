@@ -533,7 +533,7 @@ packages:
   tomato_timer_deadline:
     dependency: "direct main"
     description:
-      path: packages/tomato_timer_deadline
+      path: "packages/tomato_timer_deadline"
       relative: true
     source: path
     version: "0.1.0"
