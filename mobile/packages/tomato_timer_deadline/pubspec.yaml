@@ -1,0 +1,18 @@
+name: tomato_timer_deadline
+description: Android deadline alarm for Tomato app blocking.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.example.tomato_timer_deadline
+        pluginClass: TomatoTimerDeadlinePlugin

@@ -36,6 +36,11 @@ Slot slots[SlotCount];
 SemaphoreHandle_t mutex;
 std::atomic<size_t> usedSlots{0};
 uint32_t lastNetworkFailure;
+bool timerRunning;
+bool timerDirty = true;
+time_t timerStartedAt, timerEndsAt;
+int32_t timerEpoch = -1;
+uint32_t timerGeneration, timerLastAttempt;
 
 struct QueueGuard {
     QueueGuard() { xSemaphoreTake(mutex, portMAX_DELAY); }
@@ -127,6 +132,7 @@ bool begin() {
         }
     }
     lastNetworkFailure = millis() - RetryInterval;
+    timerLastAttempt = millis() - RetryInterval;
     return true;
 }
 
@@ -169,7 +175,66 @@ void save(const Activities::Activity &activity, time_t startedAt, uint32_t actua
                               "Tomato: focus session is still in memory. Flash save failed.");
 }
 
+void timerStarted(time_t startedAt, uint32_t duration, int32_t epoch) {
+    QueueGuard guard;
+    timerRunning = true;
+    timerStartedAt = startedAt;
+    timerEndsAt = startedAt + duration;
+    timerEpoch = epoch;
+    timerDirty = true;
+    ++timerGeneration;
+    timerLastAttempt = millis() - RetryInterval;
+}
+
+void timerStopped(int32_t epoch) {
+    QueueGuard guard;
+    timerRunning = false;
+    timerStartedAt = timerEndsAt = 0;
+    timerEpoch = epoch;
+    timerDirty = true;
+    ++timerGeneration;
+    timerLastAttempt = millis() - RetryInterval;
+}
+
 void service(bool networkReady) {
+    struct TimerAttempt {
+        bool ready = false, running = false;
+        time_t startedAt = 0, endsAt = 0;
+        int32_t epoch = -1;
+        uint32_t generation = 0;
+    } timer;
+    {
+        QueueGuard guard;
+        const int32_t currentEpoch = devicePairingEpoch();
+        if (timerDirty && timerEpoch < 0 && currentEpoch >= 0) timerEpoch = currentEpoch;
+        if (networkReady && timerDirty && timerEpoch == currentEpoch &&
+            millis() - timerLastAttempt >= RetryInterval) {
+            timer = {true, timerRunning, timerStartedAt, timerEndsAt, timerEpoch, timerGeneration};
+            timerLastAttempt = millis();
+        }
+    }
+    if (timer.ready) {
+        JsonDocument document;
+        document["state"] = timer.running ? "running" : "stopped";
+        if (timer.running) {
+            document["startedAt"] = timer.startedAt;
+            document["endsAt"] = timer.endsAt;
+        }
+        String payload;
+        serializeJson(document, payload);
+        const int result = uploadCloudTimerState(timer.epoch, payload.c_str());
+        QueueGuard guard;
+        if (timer.generation == timerGeneration) {
+            if (result == 204) {
+                timerDirty = false;
+            } else if (result == 400 && timerRunning && time(nullptr) >= timerEndsAt) {
+                timerRunning = false;
+                timerStartedAt = timerEndsAt = 0;
+                ++timerGeneration;
+                timerLastAttempt = millis() - RetryInterval;
+            }
+        }
+    }
     if (usedSlots.load() == 0) return;
     const int32_t epoch = devicePairingEpoch();
     size_t candidate = SlotCount;

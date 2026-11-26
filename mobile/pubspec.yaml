@@ -30,12 +30,14 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  app_blocker: ^2.2.0
   material_ui: ^1.1.0
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   firebase_core: ^5.2.0
+  firebase_messaging: ^17.0.0
   http: ^1.6.0
   firebase_auth: ^7.1.0
   cloud_firestore: ^7.2.0
@@ -44,6 +46,8 @@ dependencies:
   universal_ble: ^2.2.0
   mobile_scanner: ^7.5.0
   google_sign_in: ^7.2.0
+  tomato_timer_deadline:
+    path: packages/tomato_timer_deadline
 
 dev_dependencies:
   flutter_test:

@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 import 'mock_setup.dart';
 import 'secure_connect_screen.dart';
 import 'registration.dart';
+import 'app_selection.dart';
 
 class DeviceHome extends StatefulWidget {
   const DeviceHome({
@@ -11,10 +13,12 @@ class DeviceHome extends StatefulWidget {
     required this.loadLink,
     required this.logout,
     this.unlink,
+    this.appSelectionService,
   });
   final Future<void> Function(String)? unlink;
   final Future<String?> Function() loadLink;
   final VoidCallback logout;
+  final AppSelectionService? appSelectionService;
 
   @override
   State<DeviceHome> createState() => _DeviceHomeState();
@@ -78,7 +82,10 @@ class _DeviceHomeState extends State<DeviceHome> {
   @override
   Widget build(BuildContext context) {
     if (setupOpen) {
-      return MockSetup(onClose: () => setState(() => setupOpen = false));
+      return MockSetup(
+        onClose: () => setState(() => setupOpen = false),
+        appSelectionService: widget.appSelectionService,
+      );
     }
     return FutureBuilder<String?>(
       future: link,
@@ -128,6 +135,8 @@ class _DeviceHomeState extends State<DeviceHome> {
                 },
                 child: const Text('Set up your Tomato'),
               ),
+              if (defaultTargetPlatform == TargetPlatform.android)
+                AppSelectionButton(service: widget.appSelectionService),
               TextButton(
                 onPressed: () => setState(() => setupOpen = true),
                 child: const Text('Preview demo setup'),
@@ -166,6 +175,8 @@ class _DeviceHomeState extends State<DeviceHome> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 content,
+                if (defaultTargetPlatform == TargetPlatform.android)
+                  AppSelectionButton(service: widget.appSelectionService),
                 TextButton(
                   onPressed: unlinking
                       ? null

@@ -289,6 +289,7 @@ static void saveFinishedFocus(tomato::FocusTimer::State before) {
     using State = tomato::FocusTimer::State;
     if (before == State::Focus && focusTimer.state() != State::Focus) {
         FocusSessions::save(focusTimer.activity(), focusStartedAt, focusTimer.actualSeconds(), focusEpoch);
+        FocusSessions::timerStopped(focusEpoch);
     }
 }
 
@@ -682,6 +683,9 @@ void loop() {
             }
             const auto beforeAction = focusTimer.state();
             focusTimer.startOrStop(now);
+            if (!active && focusTimer.state() == tomato::FocusTimer::State::Focus) {
+                FocusSessions::timerStarted(focusStartedAt, focusTimer.activity().tomatoTime, focusEpoch);
+            }
             saveFinishedFocus(beforeAction);
             justPaired = false;
             dirty = true;

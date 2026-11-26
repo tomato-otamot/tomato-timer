@@ -14,6 +14,22 @@
       },
       "oauth_client": [
         {
+          "client_id": "714596214052-b5r1v23hb7719b466514vt6f0eomhsbm.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.tomato_app",
+            "certificate_hash": "773fb12f2760997ef1ecaf4f7c4a036eca989a48"
+          }
+        },
+        {
+          "client_id": "714596214052-ghnctgjkdf9mmbakhmbq4gg8qtninup9.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.tomato_app",
+            "certificate_hash": "95c4ade36d04ae60cf0641253d8e871959cfddcd"
+          }
+        },
+        {
           "client_id": "714596214052-p5mhpbksp6q1u3ducf875mc73kg4asmc.apps.googleusercontent.com",
           "client_type": 3
         }
