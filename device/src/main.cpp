@@ -270,7 +270,7 @@ static bool readyToRecord(time_t now, int32_t epoch) {
     return now >= 1704067200 && epoch >= 0;
 }
 
-static bool timerButtonPressed(uint32_t now) {
+static bool timerButtonDown(uint32_t now) {
     constexpr uint32_t DebounceMs = 30;
     const bool pressed = digitalRead(TimerButtonPin) == LOW;
     static bool lastReading = pressed;
@@ -280,10 +280,37 @@ static bool timerButtonPressed(uint32_t now) {
         lastReading = pressed;
         changedAt = now;
     }
-    if (pressed == stablePressed || now - changedAt < DebounceMs) return false;
-    stablePressed = pressed;
+    if (now - changedAt >= DebounceMs) stablePressed = pressed;
     return stablePressed;
 }
+
+enum class TimerAction { None, Toggle, Stop };
+
+class TimerPress {
+public:
+    TimerAction read(bool down, bool enabled, tomato::FocusTimer::State phase, uint32_t now) {
+        if (down && !down_) {
+            pressedAt_ = now;
+            phase_ = phase;
+            pending_ = enabled;
+        }
+        down_ = down;
+        if (!enabled || phase != phase_) pending_ = false;
+        if (!pending_) return TimerAction::None;
+        if (now - pressedAt_ >= 1000) {
+            pending_ = false;
+            return TimerAction::Stop;
+        }
+        if (down) return TimerAction::None;
+        pending_ = false;
+        return TimerAction::Toggle;
+    }
+
+private:
+    bool down_ = false, pending_ = false;
+    uint32_t pressedAt_ = 0;
+    tomato::FocusTimer::State phase_ = tomato::FocusTimer::State::Ready;
+};
 
 static void saveFinishedFocus(tomato::FocusTimer::State before) {
     using State = tomato::FocusTimer::State;
@@ -366,10 +393,12 @@ static void drawTimerFrame(bool justPaired, bool storageFull, bool hasStale, boo
         tft.drawCentreString("No recipes", TimerX, RingY - 8, 2);
     } else {
         if (focusTimer.onBreak()) {
-            tft.drawCentreString(state == State::LongBreak ? "All Gold! - Long break" : "Short break",
-                                 TimerX, BreakLabelY, 2);
+            const char *label = state == State::LongBreak ? "All Gold! - Long break" : "Short break";
+            tft.drawCentreString(focusTimer.paused() ? "Break paused" : label, TimerX, BreakLabelY, 2);
         } else {
-            if (state == State::Focus) tft.drawCentreString("Cooking", TimerX, BreakLabelY, 2);
+            if (state == State::Focus) {
+                tft.drawCentreString(focusTimer.paused() ? "Paused" : "Cooking", TimerX, BreakLabelY, 2);
+            }
             drawActivityName(name, canDiscard ? FooterKeep : Footer);
         }
         drawCycleProgress();
@@ -483,6 +512,8 @@ void loop() {
     static View view = View::Home;
     static bool shownLinked = deviceLinked();
     static bool touchDown, dirty = true, justPaired;
+    static bool timerTouch;
+    static TimerPress physicalPress, touchPress;
     static Hotspot shownHotspot = Hotspot::Off;
     static AppSetup shownApp = AppSetup::Off;
     static bool shownPeer;
@@ -597,7 +628,7 @@ void loop() {
     }
     dirty = false;
 
-    bool timerActionRequested = timerButtonPressed(millis()) && view == View::Home;
+    bool skipBreak = false;
     const bool touched = touch.touched();
     if (touched && !touchDown) {
         const TS_Point point = touch.getPoint();
@@ -626,8 +657,8 @@ void loop() {
             focusTimer.setActivity(Activities::selectAdjacent(NextArrow.contains(x, y)));
             justPaired = false;
             dirty = true;
-        } else if (view == View::Home && linked && insideRing && !focusTimer.onBreak()) {
-            timerActionRequested = true;
+        } else if (view == View::Home && linked && insideRing) {
+            timerTouch = true;
         } else if (Footer.contains(x, y)) {
             switch (view) {
             case View::Home:
@@ -643,7 +674,7 @@ void loop() {
                         view = View::App;
                     }
                 } else if (focusTimer.onBreak()) {
-                    timerActionRequested = true;
+                    skipBreak = true;
                 } else if (!focusTimer.active() && hasStale && FooterDiscard.contains(x, y)) {
                     view = View::DiscardSession;
                 }
@@ -673,18 +704,32 @@ void loop() {
         }
     }
     touchDown = touched;
-    if (timerActionRequested && view == View::Home && linked) {
+    if (!touched) timerTouch = false;
+    const bool timerEnabled = view == View::Home && linked;
+    const auto beforeAction = focusTimer.state();
+    const auto actionNow = millis();
+    const auto buttonAction = physicalPress.read(timerButtonDown(actionNow), timerEnabled, beforeAction, actionNow);
+    const auto touchAction = touchPress.read(timerTouch, timerEnabled, beforeAction, actionNow);
+    const bool stop = skipBreak || buttonAction == TimerAction::Stop || touchAction == TimerAction::Stop;
+    if (timerEnabled && (stop || buttonAction == TimerAction::Toggle || touchAction == TimerAction::Toggle)) {
         const bool active = focusTimer.active();
         const bool canStart = !storageFull && timeAndLinkReady && focusTimer.activity().tomatoTime > 0;
-        if (active || canStart) {
+        if (active || (!stop && canStart)) {
             if (!active) {
                 focusStartedAt = wallTime;
                 focusEpoch = epoch;
             }
-            const auto beforeAction = focusTimer.state();
-            focusTimer.startOrStop(now);
-            if (!active && focusTimer.state() == tomato::FocusTimer::State::Focus) {
-                FocusSessions::timerStarted(focusStartedAt, focusTimer.activity().tomatoTime, focusEpoch);
+            if (stop) focusTimer.stop(now);
+            else focusTimer.startPauseOrResume(now);
+            if (focusTimer.state() == tomato::FocusTimer::State::Focus) {
+                if (focusTimer.paused()) {
+                    FocusSessions::timerStopped(focusEpoch);
+                } else {
+                    const auto duration = focusTimer.phaseDuration();
+                    const auto elapsed = duration - focusTimer.remaining(now);
+                    // Keep the cloud deadline aligned with the remaining active time.
+                    FocusSessions::timerStarted(wallTime - elapsed, duration, focusEpoch);
+                }
             }
             saveFinishedFocus(beforeAction);
             justPaired = false;

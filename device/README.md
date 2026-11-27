@@ -92,13 +92,15 @@ paired before this update can recover the link once online after the updated
 `pairingSessions` Function is deployed. No new rules are needed for that check.
 
 Use the arrows beside the timer ring to choose a recipe. Tap inside the ring
-or press the physical Start/Stop button to start cooking. Tap or press again
-to stop early and record the time worked.
+or briefly press the physical button to start cooking. Tap or press again to
+pause or resume. Hold the centre of the ring or the button for one second to
+end a tomato early and record the time worked. Paused time is excluded.
 Each focus session is a tomato. There’s a short break between tomatoes.
 Finish the number set in your recipe to make **All Gold** and start a
 long break. When the break ends, tap the ring or press the button to start the
-next tomato. During a break, press the physical button or tap **Skip break**
-to end the break. Switching recipes or restarting the board starts a new cycle.
+next tomato. During a break, a short press pauses or resumes it. Hold for one
+second or tap **Skip break** to end the break. Switching recipes or restarting
+the board starts a new cycle.
 The countdown and breaks run on the board even while offline.
 
 ## Edit recipes
