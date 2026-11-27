@@ -155,6 +155,16 @@ firmware's normal USB upload to preserve data in flash.
 
 ## CYD pin mapping
 
+### Customize the timer LEDs
+
+Edit the three presets in [`src/timer_led_settings.h`](src/timer_led_settings.h).
+`Focus.stepMs` controls how long each pixel stays lit; `ShortBreak.cycleMs`
+and `LongBreak.cycleMs` independently control the full bright–dark–bright cycle.
+Each colour is **red, green, blue** (0–255), regardless of the strip's wire order.
+For example, `{{0, 0, 32}, 5000}` makes a dim blue break pulse every five seconds.
+Upload with `pio run -e st7789 -t upload` from the repo root. These presets
+change the animations, not the activity's timer or break durations.
+
 | Signal | ESP32 GPIO |
 | --- | ---: |
 | TFT SCLK | 14 |
@@ -169,6 +179,7 @@ firmware's normal USB upload to preserve data in flash.
 | Touch CS | 33 |
 | Touch IRQ | 36 |
 | Start/Stop button (CN1 IO27) | 27 |
+| Timer strip data (8 GRB pixels, 800 kHz) | 22 |
 
 Use a normally open momentary switch. Connect **COM** to **GND** and **NO**
 to **IO27** on **CN1**. The firmware enables the internal pull-up.

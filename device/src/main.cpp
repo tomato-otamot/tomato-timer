@@ -1,4 +1,6 @@
 #include <Arduino.h>
+#include <Adafruit_NeoPixel.h>
+#include "timer_led_settings.h"
 #include <bootloader_random.h>
 #include <SPI.h>
 #include <TFT_eSPI.h>
@@ -30,6 +32,53 @@ static bool ready;
 static char hotspotName[sizeof("Sauce Mode-Setup-000000")];
 static const char *failure;
 static tomato::FocusTimer focusTimer;
+// CN1 IO27 is the start/stop button in this board configuration.
+static Adafruit_NeoPixel timerStrip(8, 22, NEO_GRB + NEO_KHZ800);
+
+static void resetTimerStrip() {
+    timerStrip.clear();
+    delayMicroseconds(350);
+    timerStrip.show();
+}
+
+static void updateTimerStrip(uint32_t now) {
+    using State = tomato::FocusTimer::State;
+    static State previous = State::Ready;
+    static uint32_t phaseStart, lastShow;
+    static int lastFrame = -1;
+    const State state = focusTimer.state();
+    if (state != previous) {
+        previous = state;
+        phaseStart = now;
+        lastFrame = -1;
+    }
+    int frame = 0;
+    if (state == State::Focus) {
+        const auto &preset = TimerLeds::Focus;
+        if (lastFrame >= 0 && now - lastShow < preset.stepMs) return;
+        // Advance one physical pixel, even if a redraw delayed the loop.
+        frame = (lastFrame + 1) % timerStrip.numPixels();
+        timerStrip.clear();
+        timerStrip.setPixelColor(frame, preset.colour.red, preset.colour.green, preset.colour.blue);
+    } else if (focusTimer.onBreak()) {
+        const auto &preset = state == State::ShortBreak ? TimerLeds::ShortBreak : TimerLeds::LongBreak;
+        const uint32_t phase = (now - phaseStart) % preset.cycleMs;
+        const uint32_t half = preset.cycleMs / 2;
+        const auto fade = [&](uint8_t peak) -> uint8_t {
+            return phase < half ? uint64_t(peak) * (half - phase) / half
+                                : uint64_t(peak) * (phase - half) / (preset.cycleMs - half);
+        };
+        frame = timerStrip.Color(fade(preset.colour.red), fade(preset.colour.green), fade(preset.colour.blue));
+        if (frame == lastFrame) return;
+        timerStrip.fill(frame);
+    } else {
+        if (lastFrame == 0 && now - lastShow < 500) return;
+        timerStrip.clear();
+    }
+    timerStrip.show();
+    lastFrame = frame;
+    lastShow = now;
+}
 static time_t focusStartedAt;
 static int32_t focusEpoch;
 
@@ -494,8 +543,11 @@ void setup() {
     pinMode(21, OUTPUT);
     digitalWrite(21, HIGH);
     pinMode(TimerButtonPin, INPUT_PULLUP);
+    timerStrip.begin();
+    resetTimerStrip();
     tft.init();
-    tft.setRotation(3);  // The bottom edge in portrait becomes the left edge.
+    tft.setRotation(3);
+    tft.fillScreen(TFT_BLACK);
     touchSpi.begin(25, 39, 32, 33);
     touch.begin(touchSpi);
     touch.setRotation(0);  // Keep the raw axes that the touch calibration was measured in.
@@ -522,6 +574,7 @@ void loop() {
     static uint32_t activityGeneration = Activities::generation();
     static IPAddress shownAddress;
     static bool shownStorageFull, shownHasStale, shownCanRecord;
+    const bool buttonPressed = timerButtonPressed(millis());
     if (!ready) {
         delay(10);
         return;
@@ -557,6 +610,7 @@ void loop() {
     }
     const auto before = focusTimer.state();
     focusTimer.tick(now);
+    updateTimerStrip(now);
     if (focusTimer.state() != before) {
         saveFinishedFocus(before);
         dirty = true;
@@ -628,7 +682,7 @@ void loop() {
     }
     dirty = false;
 
-    bool skipBreak = false;
+    bool timerActionRequested = buttonPressed && view == View::Home;
     const bool touched = touch.touched();
     if (touched && !touchDown) {
         const TS_Point point = touch.getPoint();
@@ -716,7 +770,8 @@ void loop() {
         const bool canStart = !storageFull && timeAndLinkReady && focusTimer.activity().tomatoTime > 0;
         if (active || (!stop && canStart)) {
             if (!active) {
-                focusStartedAt = wallTime;
+                resetTimerStrip();
+                focusStartedAt = time(nullptr);
                 focusEpoch = epoch;
             }
             if (stop) focusTimer.stop(now);
@@ -731,6 +786,7 @@ void loop() {
                     FocusSessions::timerStarted(wallTime - elapsed, duration, focusEpoch);
                 }
             }
+            updateTimerStrip(now); // clear on stop before writing to flash
             saveFinishedFocus(beforeAction);
             justPaired = false;
             dirty = true;
