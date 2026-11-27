@@ -11,10 +11,9 @@
 namespace Activities {
 namespace {
 constexpr uint32_t SecondsPerMinute = 60;
-constexpr uint32_t MinSeconds = SecondsPerMinute;
+constexpr uint32_t MinSeconds = 5;
 constexpr uint32_t MaxSeconds = 99 * SecondsPerMinute;
 constexpr uint32_t MaxAllGold = 10;
-constexpr uint32_t SavedMinSeconds = 5;
 constexpr uint32_t SavedMaxSeconds = 8 * 60 * 60;
 constexpr uint32_t SavedMaxAllGold = 99;
 std::atomic<uint32_t> changed{0};
@@ -76,10 +75,7 @@ bool validName(const String &name) {
 bool readDuration(JsonVariantConst value, uint32_t &seconds, bool editing) {
   seconds = value | 0U;
   if (!value.is<uint32_t>()) return false;
-  if (editing) {
-    return seconds >= MinSeconds && seconds <= MaxSeconds && seconds % SecondsPerMinute == 0;
-  }
-  return seconds >= SavedMinSeconds && seconds <= SavedMaxSeconds;
+  return seconds >= MinSeconds && seconds <= (editing ? MaxSeconds : SavedMaxSeconds);
 }
 
 bool readTiming(JsonObjectConst item, Activity &activity, bool editing) {

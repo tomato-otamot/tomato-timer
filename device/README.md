@@ -111,6 +111,7 @@ on the CYD.
 The editor saves up to ten recipes to the board's flash. Any browser on the
 local subnet can edit the list after pairing. An empty list starts with one
 recipe named **Focus**.
+Enter minutes and seconds for each duration, from 5 seconds to 99 minutes.
 Saving an empty list in the editor restores **Focus** with the defaults below.
 A running cycle phase keeps the activity and timing settings
 it started with. **Save to device** works with a local Wi-Fi connection even

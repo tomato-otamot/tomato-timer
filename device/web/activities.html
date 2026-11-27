@@ -113,15 +113,15 @@ input, button {
 input { display: block; width: 100%; margin-top: 5px; background: var(--screen); }
 .recipe-name input { font-size: 1.125rem; font-weight: 650; }
 .timing input { font-size: 1rem; font-weight: 500; font-variant-numeric: tabular-nums; }
-.input-with-unit { display: block; position: relative; margin-top: 5px; }
-.input-with-unit input { margin-top: 0; padding-right: 3rem; }
-.unit {
-  position: absolute;
-  right: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  pointer-events: none;
+.duration-title { display: block; font-size: .85rem; font-weight: 650; }
+.duration-parts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 4px;
 }
+.duration-parts label { font-size: .75rem; }
+.duration-parts input { padding-inline: 6px; }
 
 button { background: var(--control); cursor: pointer; font-size: .875rem; font-weight: 650; }
 button:hover:not(:disabled) { background: var(--control-hover); }
@@ -230,7 +230,10 @@ async function request(options) {
 function editRow(activity) {
   const row = {...activity};
   for (const [key] of durationFields) {
-    row[key] = String(Number((activity[key] / 60).toFixed(2)));
+    row[key] = {
+      minutes: String(Math.floor(activity[key] / 60)),
+      seconds: String(activity[key] % 60).padStart(2, '0'),
+    };
   }
   return row;
 }
@@ -238,13 +241,15 @@ function editRow(activity) {
 function readTiming(row, index) {
   const timing = {};
   for (const [key, label] of durationFields) {
-    const minutes = row[key].trim();
-    const seconds = Number(minutes) * 60;
-    if (!/^\d+$/.test(minutes) || seconds < minSeconds || seconds > maxSeconds) {
-      throw new Error(label + ' for recipe ' + (index + 1) + ' must be entered in whole minutes from ' +
-        minSeconds / 60 + ' to ' + maxSeconds / 60 + '.');
+    const minutes = row[key].minutes.trim();
+    const seconds = row[key].seconds.trim();
+    const duration = Number(minutes) * 60 + Number(seconds);
+    if (!/^\d*$/.test(minutes) || !/^\d*$/.test(seconds) || Number(seconds) >= 60 ||
+        duration < minSeconds || duration > maxSeconds) {
+      throw new Error(label + ' for recipe ' + (index + 1) + ' must be between ' +
+        minSeconds + ' seconds and ' + maxSeconds / 60 + ' minutes. Enter 0–59 in the seconds field.');
     }
-    timing[key] = seconds;
+    timing[key] = duration;
   }
   const count = Number(row.all_gold);
   if (!/^\d+$/.test(String(row.all_gold).trim()) || count < 1 || count > maxAllGold) {
@@ -254,7 +259,7 @@ function readTiming(row, index) {
   return timing;
 }
 
-function field(title, value, edit, minutes = false) {
+function field(title, value, edit) {
   const label = document.createElement('label');
   label.textContent = title;
   const input = document.createElement('input');
@@ -263,21 +268,28 @@ function field(title, value, edit, minutes = false) {
     edit(input.value);
     markEdited();
   });
-  if (minutes) {
-    input.inputMode = 'numeric';
-    input.setAttribute('aria-label', title + ' in minutes');
-    const wrapper = document.createElement('span');
-    wrapper.className = 'input-with-unit';
-    const unit = document.createElement('span');
-    unit.className = 'unit';
-    unit.textContent = 'min';
-    unit.setAttribute('aria-hidden', 'true');
-    wrapper.append(input, unit);
-    label.append(wrapper);
-  } else {
-    label.append(input);
-  }
+  label.append(input);
   return label;
+}
+
+function durationField(title, value) {
+  const group = document.createElement('div');
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', title);
+  const heading = document.createElement('span');
+  heading.className = 'duration-title';
+  heading.textContent = title;
+  const parts = document.createElement('div');
+  parts.className = 'duration-parts';
+  for (const [key, caption] of [['minutes', 'Min'], ['seconds', 'Sec']]) {
+    const label = field(caption, value[key], text => {value[key] = text;});
+    const input = label.firstElementChild;
+    input.inputMode = 'numeric';
+    input.setAttribute('aria-label', title + ' in ' + key);
+    parts.append(label);
+  }
+  group.append(heading, parts);
+  return group;
 }
 
 function render() {
@@ -300,7 +312,7 @@ function render() {
     const timing = document.createElement('div');
     timing.className = 'timing';
     for (const [key, title] of durationFields) {
-      timing.append(field(title, row[key], value => {row[key] = value;}, true));
+      timing.append(durationField(title, row[key]));
     }
     const count = field('Tomatoes per All Gold', row.all_gold, value => {row.all_gold = value;});
     count.firstElementChild.inputMode = 'numeric';
