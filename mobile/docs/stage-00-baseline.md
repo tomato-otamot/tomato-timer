@@ -14,7 +14,7 @@ debug signing key for the Pixel checks.
 | Pixel authentication | User confirmed all 10 Google logout/login cycles passed on Wi-Fi, the same account remained signed in after force-stop and reopen, and email/password sign-in worked. |
 
 The original widget test referenced `MyApp` and counter controls that do not
-exist in Tomato. Its replacement exercises the real `LoginScreen` without
+exist in Sauce Mode. Its replacement exercises the real `LoginScreen` without
 network access. It does not verify either identity provider. No application
 dependencies, authentication code, signing settings or firmware were changed.
 

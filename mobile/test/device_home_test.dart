@@ -23,7 +23,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Set up your Tomato'), findsOneWidget);
+    expect(find.text('Set up your Sauce Mode'), findsOneWidget);
     expect(find.text('Choose apps to block'), findsNothing);
   });
 
@@ -40,7 +40,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Set up your Tomato'), findsOneWidget);
+    expect(find.text('Set up your Sauce Mode'), findsOneWidget);
     await tester.tap(find.text('Choose apps to block'));
     await tester.pumpAndSettle();
     expect(find.text('Select all'), findsOneWidget);
@@ -125,15 +125,15 @@ void main() {
     await tester.pumpAndSettle();
     for (final label in [
       'Settings',
-      'Unlink Tomato',
+      'Unlink Sauce Mode',
       'Cancel',
-      'Unlink Tomato',
+      'Unlink Sauce Mode',
       'Unlink',
     ]) {
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
     }
-    expect(find.text('Set up your Tomato'), findsOneWidget);
+    expect(find.text('Set up your Sauce Mode'), findsOneWidget);
   });
   Future<void> open(WidgetTester tester, Future<String?> Function() read) =>
       tester.pumpWidget(
@@ -149,7 +149,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('linked Tomato can change Wi-Fi from Settings', (tester) async {
+  testWidgets('linked Sauce Mode can change Wi-Fi from Settings', (tester) async {
     const id = 'Tomato-20500D34D174';
     await open(tester, () async => id);
     await tester.pumpAndSettle();
@@ -160,7 +160,7 @@ void main() {
     expect(tester.widget<SecureConnectScreen>(screen).expectedDeviceId, id);
     Navigator.of(tester.element(screen)).pop();
     await tester.pumpAndSettle();
-    expect(find.text('Linked Tomato: $id'), findsOneWidget);
+    expect(find.text('Linked Sauce Mode: $id'), findsOneWidget);
   });
 
   testWidgets('returning from real setup refreshes a previously missing link', (
@@ -169,14 +169,14 @@ void main() {
     String? serverLink;
     await open(tester, () async => serverLink);
     await tester.pumpAndSettle();
-    await tap(tester, 'Set up your Tomato');
+    await tap(tester, 'Set up your Sauce Mode');
     serverLink = 'Tomato-20500D34D174';
     Navigator.of(tester.element(find.byType(SecureConnectScreen))).pop();
     await tester.pumpAndSettle();
     expect(find.text('Your activities'), findsOneWidget);
-    expect(find.text('Set up your Tomato'), findsNothing);
+    expect(find.text('Set up your Sauce Mode'), findsNothing);
     await tap(tester, 'Settings');
-    expect(find.text('Linked Tomato: $serverLink'), findsOneWidget);
+    expect(find.text('Linked Sauce Mode: $serverLink'), findsOneWidget);
   });
 
   testWidgets(
@@ -192,13 +192,13 @@ void main() {
       pending.completeError(StateError('unavailable'));
       await tester.pumpAndSettle();
       expect(find.text('Could not check your device link.'), findsOneWidget);
-      expect(find.text('Set up your Tomato'), findsNothing);
+      expect(find.text('Set up your Sauce Mode'), findsNothing);
       await tap(tester, 'Retry');
       expect(find.text('Your activities'), findsOneWidget);
       await tap(tester, 'Statistics');
       expect(find.text('Your statistics'), findsOneWidget);
       await tap(tester, 'Settings');
-      expect(find.text('Linked Tomato: demo-42'), findsOneWidget);
+      expect(find.text('Linked Sauce Mode: demo-42'), findsOneWidget);
       expect(calls, 2);
     },
   );
@@ -221,7 +221,7 @@ void main() {
       expect(find.text('Choose apps to block'), findsOneWidget);
       for (final action in [
         'Start discovery',
-        'Select demo Tomato',
+        'Select demo Sauce Mode',
         'Continue',
         'Use demo Wi-Fi',
         'Simulate failure',
@@ -235,7 +235,7 @@ void main() {
       expect(find.text('Setup successful'), findsOneWidget);
       expect(find.text('Choose apps to block'), findsOneWidget);
       await tap(tester, 'Done');
-      expect(find.text('Welcome to Tomato'), findsOneWidget);
+      expect(find.text('Welcome to Sauce Mode'), findsOneWidget);
     },
   );
 
@@ -247,7 +247,7 @@ void main() {
       for (final action in [
         'Preview demo setup',
         'Start discovery',
-        'Select demo Tomato',
+        'Select demo Sauce Mode',
       ]) {
         await tap(tester, action);
       }
@@ -256,10 +256,10 @@ void main() {
       expect(find.text('Discover or scan device'), findsOneWidget);
       await tap(tester, 'Cancel');
       await tap(tester, 'Preview demo setup');
-      expect(find.text('Add Tomato'), findsOneWidget);
+      expect(find.text('Add Sauce Mode'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Welcome to Tomato'), findsOneWidget);
+      expect(find.text('Welcome to Sauce Mode'), findsOneWidget);
     },
   );
 }

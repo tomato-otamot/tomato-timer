@@ -14,7 +14,7 @@
 #include <ESP_SSLClient.h>
 #include "gts_roots.h"
 #ifdef SSLCLIENT_INSECURE_ONLY
-#error Tomato requires full X.509 validation
+#error Sauce Mode requires full X.509 validation
 #endif
 #include <mbedtls/platform_util.h>
 #include <ctime>
@@ -138,7 +138,7 @@ static void publish(const char *code, const char *ip = "") {
     state = code;
     strlcpy(addr, ip, sizeof(addr));
     portEXIT_CRITICAL(&lock);
-    Serial.printf("Tomato Wi-Fi: %s %s\n", code, ip); // fixed state + local IP only
+    Serial.printf("Sauce Mode Wi-Fi: %s %s\n", code, ip); // fixed state + local IP only
 }
 
 void wifiReport(char (&out)[48]) {
@@ -190,7 +190,7 @@ static bool probe() {
     tls.setDebugLevel(esp_ssl_debug_error);
     if (!tls.connect("firestore.googleapis.com", 443)) {
         // The TLS engine may already have been released after a failed connect.
-        Serial.printf("Tomato HTTPS: TLS connect failed; free_heap=%lu largest_block=%lu\n",
+        Serial.printf("Sauce Mode HTTPS: TLS connect failed; free_heap=%lu largest_block=%lu\n",
                       ESP.getFreeHeap(), ESP.getMaxAllocHeap());
         return false;
     }
@@ -213,7 +213,7 @@ static bool probe() {
         (prefix[7]=='0' || prefix[7]=='1') && prefix[8]==' ' && prefix[12]==' ' &&
         isdigit(prefix[9]) && isdigit(prefix[10]) && isdigit(prefix[11]))
         code = atoi(prefix+9);
-    Serial.printf("Tomato HTTPS: verified TLS, HTTP %d\n", code);
+    Serial.printf("Sauce Mode HTTPS: verified TLS, HTTP %d\n", code);
     // No data or credentials are needed: a denial over verified TLS is a
     // positive reachability result, not evidence of authorization/ownership.
     return code == 200 || code == 401 || code == 403 || code == 404;
@@ -237,7 +237,7 @@ static JoinResult join(const WifiCredentials &n, bool supplied) {
     // previous association before applying candidate credentials.
     if (!WiFi.STA.begin() ||
         (WiFi.STA.connected() && !WiFi.disconnect(false, false, 1500))) {
-        Serial.println("Tomato Wi-Fi: could not prepare the station interface.");
+        Serial.println("Sauce Mode Wi-Fi: could not prepare the station interface.");
         joinFailure = "The board could not start Wi-Fi. Restart and try again.";
         publish("join-failed");
         return JoinResult::Failed;
@@ -261,7 +261,7 @@ static JoinResult join(const WifiCredentials &n, bool supplied) {
     const bool associated = WiFi.STA.connected();
     const char *description = reason ? WiFi.STA.disconnectReasonName(static_cast<wifi_err_reason_t>(reason)) :
                                       "no disconnect event";
-    Serial.printf("Tomato Wi-Fi: join details: started=%d status=%d reason=%u (%s) associated=%d has-ip=%d\n",
+    Serial.printf("Sauce Mode Wi-Fi: join details: started=%d status=%d reason=%u (%s) associated=%d has-ip=%d\n",
                   startedJoin, int(status), unsigned(reason), description, associated, WiFi.STA.hasIP());
     if (!startedJoin) {
         joinFailure = "The board could not start the connection. Try again.";
@@ -341,7 +341,7 @@ static void wifiWorker(void *) {
         if (job.sid[0]) {
             int status = completeCloudPairing(job.sid, job.ticket);
             mbedtls_platform_zeroize(&job, sizeof(job));
-            Serial.printf("Tomato pairing: completion HTTP %d\n", status);
+            Serial.printf("Sauce Mode pairing: completion HTTP %d\n", status);
             if (status == 200) confirmDeviceLink();
             portENTER_CRITICAL(&lock);
             claiming = false;

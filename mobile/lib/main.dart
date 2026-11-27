@@ -6,10 +6,13 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import 'app_theme.dart';
 import 'firebase_options.dart';
 import 'device_home.dart';
 import 'device_link.dart';
 import 'registration.dart';
+import 'recipe_page.dart';
+import 'statistics_page.dart';
 import 'timer_sync.dart';
 
 // Web OAuth client ID from your Firebase configuration.
@@ -33,7 +36,7 @@ Future<void> main() async {
     serverClientId: googleWebClientId,
   );
 
-  debugPrint('TOMATO: Firebase and Google initialized');
+  debugPrint('Sauce Mode: Firebase and Google initialized');
 
   runApp(const TomatoApp());
 }
@@ -44,14 +47,9 @@ class TomatoApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Tomato',
+      title: 'Sauce Mode',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.red,
-        ),
-        useMaterial3: true,
-      ),
+      theme: tomatoTheme,
       home: const AuthGate(),
     );
   }
@@ -133,7 +131,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void updateStatus(String message) {
-    debugPrint('TOMATO AUTH: $message');
+    debugPrint('Sauce Mode auth: $message');
 
     if (mounted) {
       setState(() {
@@ -145,7 +143,7 @@ class _LoginScreenState extends State<LoginScreen> {
   void reportError(String stage, Object error) {
     final message = 'FAILED AT: $stage\n$error';
 
-    debugPrint('TOMATO AUTH ERROR: $message');
+    debugPrint('Sauce Mode auth ERROR: $message');
 
     if (mounted) {
       setState(() {
@@ -174,7 +172,7 @@ class _LoginScreenState extends State<LoginScreen> {
           await GoogleSignIn.instance.authenticate();
 
       debugPrint(
-        'TOMATO AUTH: Google account selected: '
+        'Sauce Mode auth: Google account selected: '
         '${googleUser.email}',
       );
 
@@ -190,7 +188,7 @@ class _LoginScreenState extends State<LoginScreen> {
       }
 
       // Never print the actual token.
-      debugPrint('TOMATO AUTH: Google ID token received');
+      debugPrint('Sauce Mode auth: Google ID token received');
 
       // STEP 3: Exchange credential with Firebase
       stage = 'Firebase signInWithCredential';
@@ -209,11 +207,11 @@ class _LoginScreenState extends State<LoginScreen> {
       );
 
       debugPrint(
-        'TOMATO AUTH: Firebase login successful',
+        'Sauce Mode auth: Firebase login successful',
       );
 
       debugPrint(
-        'TOMATO AUTH: Firebase UID: ${result.user?.uid}',
+        'Sauce Mode auth: Firebase UID: ${result.user?.uid}',
       );
 
       updateStatus('Google Sign-In successful!');
@@ -283,6 +281,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -295,14 +294,20 @@ class _LoginScreenState extends State<LoginScreen> {
                 crossAxisAlignment:
                     CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(
-                    Icons.timer_outlined,
-                    color: Colors.red,
-                    size: 80,
+                  Center(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(24),
+                      child: Image.asset(
+                        'assets/sauce_mode.png',
+                        width: 112,
+                        height: 112,
+                        excludeFromSemantics: true,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Tomato',
+                    'Sauce Mode',
                     textAlign: TextAlign.center,
                     style: Theme.of(context)
                         .textTheme
@@ -418,13 +423,14 @@ class _LoginScreenState extends State<LoginScreen> {
                       margin: const EdgeInsets.only(top: 16),
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: Colors.red.shade50,
+                        color: colors.errorContainer,
+                        border: Border.all(color: colors.error),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: SelectableText(
                         errorMessage!,
-                        style: const TextStyle(
-                          color: Colors.red,
+                        style: TextStyle(
+                          color: colors.onErrorContainer,
                           fontSize: 13,
                         ),
                       ),
@@ -464,6 +470,8 @@ class HomeScreen extends StatelessWidget {
       loadLink: () => loadDeviceLink(user.uid),
       unlink: AccountPairing(user).unlink,
       logout: signOut,
+      activitiesPage: RecipePage(uid: user.uid),
+      statisticsPage: StatisticsPage(uid: user.uid),
     );
     if (defaultTargetPlatform != TargetPlatform.android ||
         const bool.fromEnvironment('LOCAL_FIRESTORE')) {

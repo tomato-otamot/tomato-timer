@@ -30,14 +30,14 @@ one physical ESP32 was available.
    ```
 
 4. Wait for `SUCCESS`. The board should restart, and the screen should
-   show **Tomato setup**, `Tomato-` followed by 12 hexadecimal digits, and
+   show **Sauce Mode setup**, `Tomato-` followed by 12 hexadecimal digits, and
    a square black-and-white QR. If it says “Setup unavailable”, report that
    instead; that is not a successful test.
 
 ## On the Pixel: check both identifiers
 
 1. Use a QR scanner that shows the **decoded text locally** (e.g. Binary Eye).
-   Point it at the board, not the phone's Tomato app. Expect text shaped like
+   Point it at the board, not the phone's Sauce Mode app. Expect text shaped like
    `tomato:v1:Tomato-<12 digits>:<32 hex characters>`. The middle part must
    exactly match the board's printed ID. Don't open a website, upload the QR,
    or share the final 32 characters: they are the physical pairing proof.

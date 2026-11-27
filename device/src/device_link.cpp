@@ -23,7 +23,7 @@ void rememberLink(bool paired) {
     if (storage.begin(Namespace) && storage.putBool(LinkedKey, paired) == sizeof(bool)) {
         savedLink = paired;
     } else {
-        Serial.println("Tomato: could not save the device link for reboot.");
+        Serial.println("Sauce Mode: could not save the device link for reboot.");
     }
 }
 }

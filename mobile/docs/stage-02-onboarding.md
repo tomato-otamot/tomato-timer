@@ -20,7 +20,7 @@ link results to cover loading, error, retry, linked navigation, unlinked
 setup, both outcomes, system Back and Cancel. The existing login widget test
 also passed. **Stage 02 accepted:** on the Pixel 10a the user confirmed
 Test A (Back, Cancel, simulated failure, retry and success returned to welcome),
-Test B (Settings showed `Linked Tomato: pixel-demo`) and Test C (lookup error
+Test B (Settings showed `Linked Sauce Mode: pixel-demo`) and Test C (lookup error
 followed by successful retry after emulator restart).
 
 From `mobile/`:
@@ -35,18 +35,18 @@ flutter build apk --debug
 ## Pixel acceptance with a local Firestore database
 
 **Goal:** Check what a person sees on the Pixel after signing in. The app must
-give three different answers to “does this account have a Tomato?”:
+give three different answers to “does this account have a Sauce Mode?”:
 
 | Test situation | What should appear on the phone |
 | --- | --- |
-| The account has no device | **Set up your Tomato**. You can walk through the preview. |
+| The account has no device | **Set up your Sauce Mode**. You can walk through the preview. |
 | The account already has a device | **Activities**, **Statistics**, **Settings** instead of setup. |
 | The app cannot reach the database | An error with **Retry**, not an invitation to set up another device. |
 
 The Pixel runs the real app. The “emulator” here is just a disposable database
 on your Mac, not a simulated phone. You change that database to try all three
 situations without changing a real account's device ownership. Sign-in is real;
-the nearby Tomato, Wi-Fi choices and registration result are simulated. Leave
+the nearby Sauce Mode, Wi-Fi choices and registration result are simulated. Leave
 the ESP32 unplugged. Keep the Pixel on Wi-Fi for sign-in.
 
 ### Start the test (on the Mac)
@@ -75,9 +75,9 @@ the ESP32 unplugged. Keep the Pixel on Wi-Fi for sign-in.
 
 ### Test A: new user (on the Pixel)
 
-Sign in. With the local database empty, you should see **Set up your Tomato**.
+Sign in. With the local database empty, you should see **Set up your Sauce Mode**.
 
-1. Tap **Set up your Tomato → Start discovery → Select demo Tomato**. Press
+1. Tap **Set up your Sauce Mode → Start discovery → Select demo Sauce Mode**. Press
    Android Back: you should be on discovery again. Tap **Cancel**: you should
    be back at welcome.
 2. Repeat the first three taps. Tap **Continue**, choose a demo network, then
@@ -99,7 +99,7 @@ node scripts/link-pixel-demo.cjs
 
 On the Pixel, log out and sign back in with the same account so the app checks
 again. You should land on **Activities**. Tap **Statistics**, then **Settings**:
-you should see `Linked Tomato: pixel-demo`.
+you should see `Linked Sauce Mode: pixel-demo`.
 
 ### Test C: database unavailable (Mac, then Pixel)
 

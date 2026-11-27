@@ -14,9 +14,9 @@ uint32_t openedAt;
 void showStatus(int http, const char *message, bool refresh = false) {
     String page = F("<!doctype html><html lang='en'><meta charset='utf-8'>"
                     "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-                    "<title>Tomato Wi-Fi setup</title>");
+                    "<title>Sauce Mode Wi-Fi setup</title>");
     if (refresh) page += F("<meta http-equiv='refresh' content='2'>");
-    page += F("<h1>Tomato Wi-Fi setup</h1><p>");
+    page += F("<h1>Sauce Mode Wi-Fi setup</h1><p>");
     page += message;
     page += F("</p><p><a href='/wifi'>Back to Wi-Fi settings</a></p></html>");
     portal.server->sendHeader("Cache-Control", "no-store");

@@ -1,6 +1,6 @@
-# Stage 04 — connect the Pixel to the Tomato in front of you
+# Stage 04 — connect the Pixel to the Sauce Mode in front of you
 
-**Goal:** scan the ESP32's screen *in the Tomato app* and see **Secure
+**Goal:** scan the ESP32's screen *in the Sauce Mode app* and see **Secure
 connection verified** on both screens, next to the same device ID. A BLE scan
 alone does not pass. Registration and Wi-Fi setup are not part of this test.
 
@@ -27,7 +27,7 @@ Stage 03. You still need this upload:** the previous firmware only advertised.
 ## 2. Run the new app (Mac → Pixel)
 
 Use the Stage 02 local Firestore setup so the signed-in account shows **Set up
-your Tomato**. If that emulator is still running with an empty database, keep
+your Sauce Mode**. If that emulator is still running with an empty database, keep
 it running. Otherwise open a terminal and run:
 
 ```sh
@@ -56,12 +56,12 @@ the disposable emulator without importing fixtures, then log out and back in.
 
 ## 3. What to tap and what to expect
 
-1. **Connect.** On the Pixel sign in, tap **Set up your Tomato → Scan real
-   Tomato**. Allow Camera and aim at the board. Check that the name on the
+1. **Connect.** On the Pixel sign in, tap **Set up your Sauce Mode → Scan real
+   Sauce Mode**. Allow Camera and aim at the board. Check that the name on the
    phone matches the board; tap **Connect securely** and allow Nearby devices.
    Wait for **Secure connection verified** on both screens.
 2. **Disconnect/reconnect.** Tap **Disconnect**. The board should return to its
-   scan prompt. Tap **Scan real Tomato** and connect again. Also try unplugging
+   scan prompt. Tap **Scan real Sauce Mode** and connect again. Also try unplugging
    the ESP32 while connected: the phone should leave the verified screen and
    offer **Scan again**. Plug it back in before retrying.
 3. **Wrong proof, one board.** Scan the QR and stop at **Connect securely**.
@@ -89,7 +89,7 @@ failed. Keep the QR and its decoded proof private.
   protocomm BLE transport with **only** `prov-session` and `tomato-id`.
   The firmware checks for Security 2 patch 1. No Wi-Fi endpoint is installed.
 - `mobile/lib/secure_ble.dart`: require the exact QR format, advertised ID and
-  Tomato service. Pin Security 2 patch 1 (SRP-6a mutual proof, incrementing
+  Sauce Mode service. Pin Security 2 patch 1 (SRP-6a mutual proof, incrementing
   AES-GCM nonces). After the handshake the only application request is `id`:
   both request and reply are encrypted and the returned ID must equal the QR
   ID. Keep session state in memory until disconnect. No ownership writes.

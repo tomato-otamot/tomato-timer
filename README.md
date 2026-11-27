@@ -1,6 +1,6 @@
-# Tomato Timer
+# Sauce Mode
 
-Tomato is a focus timer for the ST7789 ESP32-2432S028 touchscreen. Set up
+Sauce Mode is a focus timer for the ST7789 ESP32-2432S028 touchscreen. Set up
 Wi-Fi on the CYD and pair it once in a browser or through the mobile app.
 The board then runs the timer, saves sessions to flash, and uploads them
 when it can reach Firebase.

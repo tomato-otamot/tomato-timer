@@ -34,9 +34,9 @@ class _SecureConnectScreenState extends State<SecureConnectScreen> {
     final expected = widget.expectedDeviceId;
     final String? error;
     if (parsed == null) {
-      error = 'Not a Tomato setup QR. Scan the ESP32 screen.';
+      error = 'Not a Sauce Mode setup QR. Scan the ESP32 screen.';
     } else if (expected != null && parsed.id != expected) {
-      error = 'Scan the QR on your linked Tomato ($expected).';
+      error = 'Scan the QR on your linked Sauce Mode ($expected).';
     } else {
       error = null;
     }
@@ -66,7 +66,7 @@ class _SecureConnectScreenState extends State<SecureConnectScreen> {
         FirebaseAuth.instance.currentUser?.uid == user.uid;
     setState(() {
       phase = _Phase.registering;
-      message = 'Registering Tomato. Waiting for your account link…';
+      message = 'Registering Sauce Mode. Waiting for your account link…';
     });
     try {
       await registerTomato(
@@ -80,7 +80,7 @@ class _SecureConnectScreenState extends State<SecureConnectScreen> {
       if (current()) {
         setState(() {
           phase = _Phase.linked;
-          message = 'Tomato linked to your account.';
+          message = 'Sauce Mode linked to your account.';
         });
       }
     } catch (e) {
@@ -135,7 +135,7 @@ class _SecureConnectScreenState extends State<SecureConnectScreen> {
       failed(switch (e) {
         BleProblem() => e.message,
         HandshakeFailed() || CryptoException() =>
-          'Verification failed. Scan the current QR on the intended Tomato.',
+          'Verification failed. Scan the current QR on the intended device.',
         _ => 'Connection failed. Check Bluetooth, move closer and scan again.',
       });
     }
@@ -151,7 +151,7 @@ class _SecureConnectScreenState extends State<SecureConnectScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: Text(
-        widget.expectedDeviceId == null ? 'Connect to Tomato' : 'Change Wi-Fi',
+        widget.expectedDeviceId == null ? 'Connect to Sauce Mode' : 'Change Wi-Fi',
       ),
     ),
     body: SafeArea(
@@ -160,7 +160,7 @@ class _SecureConnectScreenState extends State<SecureConnectScreen> {
         child: phase == _Phase.scan
             ? Column(
                 children: [
-                  const Text('Point the camera at the QR on your Tomato.'),
+                  const Text('Point the camera at the QR on your Sauce Mode.'),
                   Expanded(
                     child: MobileScanner(
                       onDetect: scan,

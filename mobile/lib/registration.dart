@@ -9,7 +9,7 @@ import 'package:http/http.dart' as http;
 import 'device_link.dart';
 
 void pairingTrace(String event) {
-  if (kDebugMode) debugPrint('Tomato pairing: $event');
+  if (kDebugMode) debugPrint('Sauce Mode pairing: $event');
 }
 
 class RegistrationProblem implements Exception {
@@ -65,8 +65,8 @@ class AccountPairing {
       if (response.statusCode ~/ 100 != 2) {
         if (path == '/unlink') {
           throw RegistrationProblem(switch (response.statusCode) {
-            401 => 'Sign in again to unlink this Tomato.',
-            409 => 'This account no longer owns that Tomato.',
+            401 => 'Sign in again to unlink this Sauce Mode.',
+            409 => 'This account no longer owns that Sauce Mode.',
             _ => 'Could not unlink. Check your connection and pairing service.',
           });
         }
@@ -74,7 +74,7 @@ class AccountPairing {
           404 => 'Device not enrolled or pairing service unavailable.',
           401 => 'Sign in again before pairing.',
           409 =>
-            'This account or Tomato is already linked. Return home to check.',
+            'This account or device is already linked. Return home to check.',
           _ => 'Pairing service unavailable. Check your connection and retry.',
         });
       }
@@ -107,7 +107,7 @@ class AccountPairing {
   Future<void> unlink(String device) async {
     if (const bool.fromEnvironment('LOCAL_FIRESTORE')) {
       throw const RegistrationProblem(
-        'Restart without LOCAL_FIRESTORE to unlink a real Tomato.',
+        'Restart without LOCAL_FIRESTORE to unlink a real Sauce Mode.',
       );
     }
     final result = await post('/unlink', {'deviceId': device});
@@ -121,7 +121,7 @@ class AccountPairing {
     if (linked != null && linked != id) {
       pairingTrace('Firestore link points to a different board');
       throw const RegistrationProblem(
-        'Your account is linked to a different Tomato. Check Settings.',
+        'Your account is linked to a different Sauce Mode. Check Settings.',
       );
     }
     return linked == id;

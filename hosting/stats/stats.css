@@ -22,7 +22,7 @@ body { margin: 0; background: var(--surface); color: var(--ink); }
 .topbar-inner, .account, .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
 .topbar-inner { justify-content: space-between; min-height: 4rem; padding-block: .5rem; }
 .brand { display: inline-flex; align-items: center; gap: .55rem; font-weight: 740; }
-.brand::before { content: ""; width: .65rem; height: .65rem; border: 2px solid var(--focus-red); border-radius: 50%; }
+.brand img { border-radius: .3rem; }
 .account { min-width: 0; font-size: .9rem; }
 #account-name { overflow-wrap: anywhere; }
 main { padding-block: clamp(1.25rem, 5vw, 3.25rem) 3rem; }

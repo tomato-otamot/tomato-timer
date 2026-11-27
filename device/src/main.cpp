@@ -19,7 +19,7 @@
 
 // Require the selected secure provisioning implementation in the actual SDK.
 #if !CONFIG_ESP_PROTOCOMM_SUPPORT_SECURITY_VERSION_2
-#error "Tomato needs Espressif protocomm Security 2 support"
+#error "Sauce Mode needs Espressif protocomm Security 2 support"
 #endif
 
 static TFT_eSPI tft;
@@ -27,7 +27,7 @@ static SPIClass touchSpi(VSPI);
 static XPT2046_Touchscreen touch(33, 36);
 static tomato::PairingLabel pairing;
 static bool ready;
-static char hotspotName[20];
+static char hotspotName[sizeof("Sauce Mode-Setup-000000")];
 static const char *failure;
 static tomato::FocusTimer focusTimer;
 static time_t focusStartedAt;
@@ -127,8 +127,8 @@ static void drawScreenTitle(const char *title, bool headerBar = false) {
 }
 
 static void drawSetup() {
-    drawScreenTitle("Tomato setup");
-    tft.drawString("Connect to Wi-Fi, then pair this Tomato.", 12, 80, 2);
+    drawScreenTitle("Sauce Mode setup");
+    tft.drawString("Join Wi-Fi, then pair this device.", 12, 80, 2);
     drawButton("Wi-Fi setup", FooterLeft, BreakTeal);
     drawButton("Pair device", FooterMiddle, FocusRed);
     drawButton("App setup", FooterRight);
@@ -138,11 +138,11 @@ static void drawAppQrStatus(bool verified) {
     tft.fillRect(QrTextX, 91, ScreenWidth - QrTextX, 52, ScreenBackground);
     tft.setTextColor(ScreenInk, ScreenBackground);
     tft.drawString(verified ? "Secure connection" : "Scan the QR code", QrTextX, 96, 2);
-    tft.drawString(verified ? "verified." : "in the Tomato app.", QrTextX, 120, 2);
+    tft.drawString(verified ? "verified." : "in Sauce Mode.", QrTextX, 120, 2);
 }
 
 static void drawAppSetup(AppSetup app, bool verified) {
-    drawScreenTitle("Setup with Tomato app");
+    drawScreenTitle("Sauce Mode app");
     const char *label = nullptr;
     if (app == AppSetup::Open) {
         if (drawQr(pairing.qr)) {
@@ -174,7 +174,7 @@ static bool startDiscovery() {
         return fail("Cannot load device key");
     }
     pairing = tomato::label(id, proof);
-    snprintf(hotspotName, sizeof(hotspotName), "Tomato-Setup-%s", address + 6);
+    snprintf(hotspotName, sizeof(hotspotName), "Sauce Mode-Setup-%s", address + 6);
     char password[33];
     tomato::hex(proof, password);
     const bool appPrepared = prepareAppSetup(pairing.name, password);

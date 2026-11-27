@@ -1,4 +1,4 @@
-# Stage 05 — give the physical Tomato a Wi-Fi connection
+# Stage 05 — give the physical Sauce Mode a Wi-Fi connection
 
 **What you are testing:** after you scan the board, the Pixel sends Wi-Fi
 settings through the verified BLE session. The **board**, not the Pixel,
@@ -50,7 +50,7 @@ There is still no account registration.
 
 ## What to do on the Pixel and ESP32
 
-1. **Valid network:** sign in, tap **Set up your Tomato → Scan real Tomato**,
+1. **Valid network:** sign in, tap **Set up your Sauce Mode → Scan real Sauce Mode**,
    scan the board and tap **Connect securely**. Below **Secure connection
    verified**, enter the exact name and password of a 2.4 GHz personal network
    and tap **Send Wi-Fi settings**. Expect a device IP, then **Wi-Fi connected.
@@ -145,7 +145,7 @@ of this change is pending. If waiting persists for several minutes, check DNS
 and outbound NTP (UDP port 123) on the test network. A host TLS
 1.2 request with the selected roots returned
 HTTP 404. With the updated firmware and serial monitor
-open, press EN/reset and capture the `Tomato HTTPS:` line. It distinguishes an
+open, press EN/reset and capture the `Sauce Mode HTTPS:` line. It distinguishes an
 unsynchronized clock from a transport/TLS error or a verified HTTP response.
 The saved network is sufficient; no need to send the password again.
 **Handoff to Stage 06:** user reported the other manual checks passed and

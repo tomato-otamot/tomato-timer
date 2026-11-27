@@ -81,7 +81,7 @@ class PluginAppSelectionService implements AppSelectionService {
   Future<void> _save(List<String> identifiers) async {
     final profile = BlockProfile(
       id: _profileId,
-      name: 'Tomato focus',
+      name: 'Sauce Mode',
       appIdentifiers: identifiers,
     );
     final exists = (await blocker.getProfiles()).any(

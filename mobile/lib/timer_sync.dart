@@ -14,7 +14,7 @@ DocumentReference<Map<String, dynamic>> _timerDocument(String uid) =>
 
 void _logSyncError(String operation, Object error) {
   final code = error is FirebaseException ? error.code : error.runtimeType;
-  debugPrint('Tomato timer sync: $operation failed ($code)');
+  debugPrint('Sauce Mode timer sync: $operation failed ($code)');
 }
 
 Future<void> _reconcileTimerFromCloud({

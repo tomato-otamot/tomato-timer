@@ -127,7 +127,7 @@ bool begin() {
                 ++usedSlots;
             } else {
                 slot = {};
-                Serial.printf("Tomato: could not restore focus session slot %u.\n", unsigned(index));
+                Serial.printf("Sauce Mode: could not restore focus session slot %u.\n", unsigned(index));
             }
         }
     }
@@ -152,7 +152,7 @@ void save(const Activities::Activity &activity, time_t startedAt, uint32_t actua
     size_t index = 0;
     while (index < SlotCount && slots[index].state != SlotState::Empty) ++index;
     if (index == SlotCount) {
-        Serial.println("Tomato: no space for another focus session.");
+        Serial.println("Sauce Mode: no space for another focus session.");
         return;
     }
 
@@ -171,8 +171,8 @@ void save(const Activities::Activity &activity, time_t startedAt, uint32_t actua
     slot.state = persisted ? SlotState::Pending : SlotState::InMemory;
     slot.lastAttempt = persisted ? millis() - RetryInterval : millis();
     ++usedSlots;
-    Serial.println(persisted ? "Tomato: focus session saved to flash." :
-                              "Tomato: focus session is still in memory. Flash save failed.");
+    Serial.println(persisted ? "Sauce Mode: focus session saved to flash." :
+                              "Sauce Mode: focus session is still in memory. Flash save failed.");
 }
 
 void timerStarted(time_t startedAt, uint32_t duration, int32_t epoch) {
@@ -268,18 +268,18 @@ void service(bool networkReady) {
     if (candidate == SlotCount) return;
 
     const int result = upload(attempt);
-    Serial.printf("Tomato Wi-Fi worker: minimum free stack=%u bytes\n",
+    Serial.printf("Sauce Mode Wi-Fi worker: minimum free stack=%u bytes\n",
                   unsigned(uxTaskGetStackHighWaterMark(nullptr)));
     QueueGuard guard;
     auto &slot = slots[candidate];
     if (strcmp(slot.record.id, attempt.id) != 0) return;
     slot.lastAttempt = millis();
     if (result == 204) {
-        Serial.println("Tomato: focus session saved to Firestore.");
+        Serial.println("Sauce Mode: focus session saved to Firestore.");
         if (!erase(candidate)) slot.state = SlotState::Acknowledged;
     } else {
         if (result <= 0 || result == 429 || result >= 500) lastNetworkFailure = slot.lastAttempt;
-        Serial.printf("Tomato: focus session still pending (%d).\n", result);
+        Serial.printf("Sauce Mode: focus session still pending (%d).\n", result);
     }
 }
 
@@ -288,7 +288,7 @@ void discardStale() {
     const int32_t epoch = devicePairingEpoch();
     for (size_t index = 0; index < SlotCount; ++index) {
         if (stale(slots[index], epoch) && !erase(index)) {
-            Serial.printf("Tomato: could not discard focus session slot %u.\n", unsigned(index));
+            Serial.printf("Sauce Mode: could not discard focus session slot %u.\n", unsigned(index));
         }
     }
 }

@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'app_selection.dart';
 
 enum SetupStep {
-  add('Add Tomato', 'Start discovery'),
-  discover('Discover or scan device', 'Select demo Tomato'),
-  connect('Connecting to Tomato', 'Continue'),
+  add('Add Sauce Mode', 'Start discovery'),
+  discover('Discover or scan device', 'Select demo Sauce Mode'),
+  connect('Connecting to Sauce Mode', 'Continue'),
   wifi('Wi-Fi configuration', 'Use demo Wi-Fi'),
   register('Completing registration', 'Simulate success'),
   success('Setup successful', 'Done'),
@@ -81,10 +81,10 @@ class _MockSetupState extends State<MockSetup> {
             const SizedBox(height: 24),
             switch (step) {
               SetupStep.add => const Text(
-                'Preview setup with a simulated Tomato.',
+                'Preview setup with a simulated Sauce Mode.',
               ),
               SetupStep.discover => const Text(
-                'Nearby device: Demo Tomato • DEMO-01',
+                'Nearby device: Demo Sauce Mode • DEMO-01',
               ),
               SetupStep.connect => const Text(
                 'Previewing a connection to DEMO-01.',

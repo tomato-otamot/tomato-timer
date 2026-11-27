@@ -147,7 +147,7 @@ class TomatoBleAttempt {
       device = await find().timeout(
         const Duration(seconds: 20),
         onTimeout: () => throw const BleProblem(
-          'Matching Tomato not found. Check power and Bluetooth.',
+          'Matching Sauce Mode not found. Check power and Bluetooth.',
         ),
       );
     } finally {

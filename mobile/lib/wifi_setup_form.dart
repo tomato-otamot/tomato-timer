@@ -164,7 +164,7 @@ class _WifiSetupFormState extends State<WifiSetupForm> {
           widget.onRegister != null)
         FilledButton(
           onPressed: widget.onRegister,
-          child: const Text('Link Tomato to my account'),
+          child: const Text('Link Sauce Mode to my account'),
         ),
     ],
   );

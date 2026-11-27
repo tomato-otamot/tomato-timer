@@ -1,7 +1,7 @@
 # Stage 06 — Firebase pairing and device authentication
 
 **What you can verify now:** a signed-in test user can start pairing and a
-simulated Tomato can finish it using its own P-256 private key. The server
+simulated Sauce Mode can finish it using its own P-256 private key. The server
 commits one device link and one owner together. This run is local: no live
 account, real device key, Wi-Fi password or production Firebase login needed.
 

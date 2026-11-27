@@ -245,9 +245,9 @@ void sync() {
   if (result == 204) {
     syncedRevision = revision;
     syncedEpoch = epoch;
-    Serial.println("Tomato: activities synced to Firestore.");
+    Serial.println("Sauce Mode: activities synced to Firestore.");
   } else {
-    Serial.printf("Tomato: activity sync pending (%d).\n", result);
+    Serial.printf("Sauce Mode: activity sync pending (%d).\n", result);
   }
 }
 }

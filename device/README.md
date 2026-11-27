@@ -1,4 +1,4 @@
-# Tomato CYD firmware
+# Sauce Mode CYD firmware
 
 The supported board is the ESP32-2432S028 CYD with an ST7789 display and
 XPT2046 resistive touch. Mount it horizontally with the former portrait
@@ -25,17 +25,17 @@ upload begins.
 
 ## Expected behavior
 
-The **Tomato setup** screen shows three setup choices.
+The **Sauce Mode setup** screen shows three setup choices.
 Tap **App setup** to turn on Bluetooth and show the QR code for the
-Tomato app. Tap **Back** when finished to close Bluetooth and free memory
+Sauce Mode app. Tap **Back** when finished to close Bluetooth and free memory
 for Wi-Fi and browser pairing.
 See the [secure Bluetooth guide](../mobile/docs/stage-04-secure-ble.md)
 and [Wi-Fi guide](../mobile/docs/stage-05-wifi.md) for the app flow.
 
 ## Set up Wi-Fi from the touchscreen
 
-1. Tap **Wi-Fi setup** on the Tomato screen.
-2. Join the open temporary `Tomato-Setup-…` hotspot, then scan the QR code on
+1. Tap **Wi-Fi setup** on the Sauce Mode screen.
+2. Join the open temporary `Sauce Mode-Setup-…` hotspot, then scan the QR code on
    the touchscreen to open `http://192.168.4.1/` in a browser.
 3. In WiFiManager, choose **Configure WiFi** to scan for nearby networks,
    or **Configure WiFi (No scan)** to enter a hidden network manually.
@@ -45,7 +45,7 @@ and [Wi-Fi guide](../mobile/docs/stage-05-wifi.md) for the app flow.
 4. Tap **Close hotspot** on the touchscreen. The hotspot also closes after
    five minutes. The board reconnects to the saved network after reboot.
 
-The Tomato app can also set up Wi-Fi over Bluetooth. To change networks
+The Sauce Mode app can also set up Wi-Fi over Bluetooth. To change networks
 over Bluetooth on an already-linked board, open **Settings → Change Wi-Fi**
 in the app.
 

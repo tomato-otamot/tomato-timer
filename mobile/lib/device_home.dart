@@ -14,11 +14,15 @@ class DeviceHome extends StatefulWidget {
     required this.logout,
     this.unlink,
     this.appSelectionService,
+    this.activitiesPage,
+    this.statisticsPage,
   });
   final Future<void> Function(String)? unlink;
   final Future<String?> Function() loadLink;
   final VoidCallback logout;
   final AppSelectionService? appSelectionService;
+  final Widget? activitiesPage;
+  final Widget? statisticsPage;
 
   @override
   State<DeviceHome> createState() => _DeviceHomeState();
@@ -34,7 +38,7 @@ class _DeviceHomeState extends State<DeviceHome> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Unlink this Tomato?'),
+        title: const Text('Unlink this Sauce Mode?'),
         content: Text(
           '$id will be available to pair again. Its saved Wi-Fi settings will stay on the board.',
         ),
@@ -92,7 +96,7 @@ class _DeviceHomeState extends State<DeviceHome> {
       builder: (context, result) {
         Widget content;
         NavigationBar? navigation;
-        var title = 'Tomato';
+        var title = 'Sauce Mode';
         if (result.connectionState != ConnectionState.done) {
           content = const CircularProgressIndicator(
             semanticsLabel: 'Checking device link',
@@ -118,7 +122,7 @@ class _DeviceHomeState extends State<DeviceHome> {
           content = Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('Welcome to Tomato'),
+              const Text('Welcome to Sauce Mode'),
               FilledButton(
                 onPressed: () async {
                   await Navigator.of(context).push(
@@ -133,7 +137,7 @@ class _DeviceHomeState extends State<DeviceHome> {
                     });
                   }
                 },
-                child: const Text('Set up your Tomato'),
+                child: const Text('Set up your Sauce Mode'),
               ),
               if (defaultTargetPlatform == TargetPlatform.android)
                 AppSelectionButton(service: widget.appSelectionService),
@@ -145,13 +149,11 @@ class _DeviceHomeState extends State<DeviceHome> {
           );
         } else {
           title = tabs[tab];
-          content = Text(
-            [
-              'Your activities',
-              'Your statistics',
-              'Linked Tomato: ${result.data}',
-            ][tab],
-          );
+          content = switch (tab) {
+            0 => widget.activitiesPage ?? const Text('Your activities'),
+            1 => widget.statisticsPage ?? const Text('Your statistics'),
+            _ => Text('Linked Sauce Mode: ${result.data}'),
+          };
           navigation = NavigationBar(
             selectedIndex: tab,
             onDestinationSelected: (index) => setState(() => tab = index),
@@ -192,7 +194,7 @@ class _DeviceHomeState extends State<DeviceHome> {
                 if (widget.unlink != null)
                   TextButton(
                     onPressed: unlinking ? null : () => unlink(result.data!),
-                    child: Text(unlinking ? 'Unlinking…' : 'Unlink Tomato'),
+                    child: Text(unlinking ? 'Unlinking…' : 'Unlink Sauce Mode'),
                   ),
               ],
             );

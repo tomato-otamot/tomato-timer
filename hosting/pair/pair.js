@@ -9,8 +9,8 @@ if (location.hash) history.replaceState(null, '', location.pathname);
 const errors = {
   'session-expired': 'This QR code expired. Open Pair device on the CYD again.',
   'session-closed': 'This QR code is no longer active. Check the CYD screen.',
-  'user-already-linked': 'This Google account already has a linked Tomato.',
-  'device-unavailable': 'This Tomato is already linked to an account.',
+  'user-already-linked': 'This Google account already has a linked Sauce Mode.',
+  'device-unavailable': 'This Sauce Mode is already linked to an account.',
 };
 
 async function prepare() {
@@ -35,7 +35,7 @@ async function prepare() {
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({prompt: 'select_account'});
       const {user} = await signInWithPopup(auth, provider);
-      status.textContent = 'Linking your Tomato…';
+      status.textContent = 'Linking your Sauce Mode…';
       const result = await fetch('/api/browser-pairing', {
         method: 'POST',
         headers: {'Content-Type': 'application/json', Authorization: `Bearer ${await user.getIdToken()}`},
@@ -45,7 +45,7 @@ async function prepare() {
       if (!result.ok || data.status !== 'linked' || data.deviceId !== pairing[1]) {
         throw new Error(errors[data.error] ?? 'Could not confirm pairing. Try again or check the CYD screen.');
       }
-      status.textContent = 'Tomato paired. You can close this page and use the CYD.';
+      status.textContent = 'Sauce Mode paired. You can close this page and use the CYD.';
       button.hidden = true;
       document.getElementById('stats-link').hidden = false;
     } catch (error) {

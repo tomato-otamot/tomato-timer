@@ -12,7 +12,7 @@
 #include <mbedtls/platform_util.h>
 
 #ifdef SSLCLIENT_INSECURE_ONLY
-#error Tomato pairing requires certificate verification
+#error Sauce Mode pairing requires certificate verification
 #endif
 
 static bool token(const char *s, size_t len, bool url) {
@@ -64,7 +64,7 @@ static int postSigned(const char *path, const char *id, const char *signature, c
                       const char *extraHeaders = "", int32_t *pairingEpoch = nullptr) {
     const uint32_t began = millis();
     auto trace = [&](const char *stage) {
-        Serial.printf("Tomato pairing: %s +%lu ms heap=%lu largest=%lu\n", stage,
+        Serial.printf("Sauce Mode pairing: %s +%lu ms heap=%lu largest=%lu\n", stage,
             (unsigned long)(millis()-began), ESP.getFreeHeap(), ESP.getMaxAllocHeap());
         return 0;
     };
@@ -77,7 +77,7 @@ static int postSigned(const char *path, const char *id, const char *signature, c
     if (WiFi.hostByName(host, ip) != 1 || ip == IPAddress()) return trace("Functions DNS failed");
     trace("Functions DNS resolved");
     if (!tcp.connect(ip, 443)) {
-        Serial.printf("Tomato pairing: TCP errno=%d\n", errno);
+        Serial.printf("Sauce Mode pairing: TCP errno=%d\n", errno);
         return trace("Functions TCP failed");
     }
     trace("Functions TCP connected; starting TLS");
@@ -126,7 +126,7 @@ static int postSigned(const char *path, const char *id, const char *signature, c
     if (used != 13 || strncmp(prefix, "HTTP/1.", 7) ||
         (prefix[7]!='0' && prefix[7]!='1') || prefix[8]!=' ' || prefix[12]!=' ' ||
         !isdigit(prefix[9]) || !isdigit(prefix[10]) || !isdigit(prefix[11])) {
-        Serial.printf("Tomato pairing: status prefix bytes=%u/13\n", unsigned(used));
+        Serial.printf("Sauce Mode pairing: status prefix bytes=%u/13\n", unsigned(used));
         return trace("no valid HTTP status; check account link");
     }
     const int code = atoi(prefix+9);
@@ -135,7 +135,7 @@ static int postSigned(const char *path, const char *id, const char *signature, c
                             strcmp(path, "device/sessions") == 0 ? "session" :
                             strcmp(path, "device/timer") == 0 ? "timer" :
                             strcmp(path, "browser/device") == 0 ? "browser" : "app";
-    Serial.printf("Tomato pairing: Functions HTTP %d (%s)\n", code, operation);
+    Serial.printf("Sauce Mode pairing: Functions HTTP %d (%s)\n", code, operation);
     if (code == 200 && pairingEpoch) *pairingEpoch = readPairingEpoch(tls);
     if (code >= 400) {
         // Never print arbitrary response bytes (headers/body may contain identifiers).
@@ -166,7 +166,7 @@ static int postSigned(const char *path, const char *id, const char *signature, c
                 char pattern[64];
                 snprintf(pattern,sizeof(pattern),"{\"error\":\"%s\"}",error);
                 if (strstr(window,pattern)) {
-                    Serial.printf("Tomato pairing: backend error=%s\n", error);
+                    Serial.printf("Sauce Mode pairing: backend error=%s\n", error);
                     return code;
                 }
             }

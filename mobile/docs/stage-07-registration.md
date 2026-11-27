@@ -1,10 +1,10 @@
-# Stage 07 — register the physical Tomato
+# Stage 07 — register the physical Sauce Mode
 
 **Status:** firmware built, Flutter analysis clean, all 13 Flutter tests passed.
 Physical registration is pending. Stage 06 emulator tests passed on the Mac.
 
-The real **Set up your Tomato** flow verifies the QR and device, waits for Wi-Fi
-readiness, then offers **Link Tomato to my account**. The Pixel starts a session
+The real **Set up your Sauce Mode** flow verifies the QR and device, waits for Wi-Fi
+readiness, then offers **Link Sauce Mode to my account**. The Pixel starts a session
 with its Firebase ID token. Only the session ID and single-use ticket cross
 encrypted BLE (opcode 2, 20 ASCII bytes of ID, 43 bytes of ticket). The ESP32
 queues the request on the network worker, signs it locally, and calls the Stage
@@ -71,10 +71,10 @@ this stage.
 ## Pixel and ESP32: acceptance
 
 1. Sign in on the Pixel with the unlinked test account. Tap **Set up your
-   Tomato**, scan the board's current QR, and tap **Connect securely**.
-2. When **Firebase HTTPS reachable** appears, tap **Link Tomato to my
+   Sauce Mode**, scan the board's current QR, and tap **Connect securely**.
+2. When **Firebase HTTPS reachable** appears, tap **Link Sauce Mode to my
    account**. No need to send Wi-Fi settings again. Expect
-   `Tomato pairing: completion HTTP 200` on USB and **Tomato linked to your
+   `Sauce Mode pairing: completion HTTP 200` on USB and **Sauce Mode linked to your
    account** on the Pixel.
 3. Tap **Done**, then **Settings**. Verify the linked ID matches the board.
    Close and reopen the app; the same account should still show the same ID.
@@ -99,4 +99,4 @@ paired owner. Returning to home still showed setup. A regression test reproduced
 the debug-mode `setState()` callback returning a Future on route exit; the fixed
 callback schedules the home rebuild. On the updated Pixel app the user confirmed
 Activities, Statistics and Settings are visible and Settings shows the linked
-Tomato. Stage 07 physical pairing and linked-home acceptance passed.
+Sauce Mode. Stage 07 physical pairing and linked-home acceptance passed.

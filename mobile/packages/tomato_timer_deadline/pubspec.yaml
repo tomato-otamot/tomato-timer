@@ -1,5 +1,5 @@
 name: tomato_timer_deadline
-description: Android deadline alarm for Tomato app blocking.
+description: Android deadline alarm for Sauce Mode app blocking.
 version: 0.1.0
 publish_to: none
 

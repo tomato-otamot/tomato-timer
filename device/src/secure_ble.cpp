@@ -129,7 +129,7 @@ void serviceAppSetup() {
     } else if (current == AppSetup::Closing) {
         if (protocomm_ble_stop(transport) != ESP_OK) {
             // Keep the app setup screen open if the transport could not be stopped.
-            Serial.println("Tomato: could not stop Bluetooth setup.");
+            Serial.println("Sauce Mode: could not stop Bluetooth setup.");
             setupState = AppSetup::Open;
             return;
         }
