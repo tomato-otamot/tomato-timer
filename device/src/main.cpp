@@ -44,16 +44,26 @@ static void resetTimerStrip() {
 static void updateTimerStrip(uint32_t now) {
     using State = tomato::FocusTimer::State;
     static State previous = State::Ready;
+    static bool previouslyPaused = false;
     static uint32_t phaseStart, lastShow;
     static int lastFrame = -1;
     const State state = focusTimer.state();
-    if (state != previous) {
+    const bool paused = focusTimer.paused();
+    if (state != previous || paused != previouslyPaused) {
         previous = state;
+        previouslyPaused = paused;
         phaseStart = now;
         lastFrame = -1;
     }
     int frame = 0;
-    if (state == State::Focus) {
+    if (paused) {
+        const auto &colour = state == State::Focus ? TimerLeds::Focus.colour :
+            state == State::ShortBreak ? TimerLeds::ShortBreak.colour : TimerLeds::LongBreak.colour;
+        const bool on = ((now - phaseStart) / TimerLeds::PausedToggleMs) % 2 == 0;
+        frame = on ? timerStrip.Color(colour.red, colour.green, colour.blue) : 0;
+        if (frame == lastFrame) return;
+        timerStrip.fill(frame);
+    } else if (state == State::Focus) {
         const auto &preset = TimerLeds::Focus;
         if (lastFrame >= 0 && now - lastShow < preset.stepMs) return;
         // Advance one physical pixel, even if a redraw delayed the loop.
@@ -574,7 +584,6 @@ void loop() {
     static uint32_t activityGeneration = Activities::generation();
     static IPAddress shownAddress;
     static bool shownStorageFull, shownHasStale, shownCanRecord;
-    const bool buttonPressed = timerButtonPressed(millis());
     if (!ready) {
         delay(10);
         return;
@@ -682,7 +691,7 @@ void loop() {
     }
     dirty = false;
 
-    bool timerActionRequested = buttonPressed && view == View::Home;
+    bool skipBreak = false;
     const bool touched = touch.touched();
     if (touched && !touchDown) {
         const TS_Point point = touch.getPoint();
